@@ -11,7 +11,9 @@ import { WorkoutLogRepository } from '../../domain/workout-log.repository';
 import { LastPerformanceQueryDto } from '../dto/last-performance.query';
 import { OpenSessionUseCase } from './open-session.use-case';
 import { PatchExerciseLogUseCase } from './patch-exercise-log.use-case';
+import { CompleteSessionUseCase } from './complete-session.use-case';
 import { GetLastPerformanceUseCase } from './get-last-performance.use-case';
+import { CompleteProgramIfFinishedUseCase } from '../../../programs/application/use-cases/complete-program-if-finished.use-case';
 
 function mockRepo(): jest.Mocked<WorkoutLogRepository> {
   return {
@@ -146,8 +148,62 @@ describe('WorkoutLogs — autorização e validação', () => {
         status: ExerciseStatus.REPLACED,
         actualExerciseId: 'ex-alt',
       });
-      expect(res).toEqual({ ok: true });
+      expect(res).toMatchObject({ ok: true, status: ExerciseStatus.REPLACED });
       expect(repo.upsertExerciseLog).toHaveBeenCalledTimes(1);
+    });
+
+    it('1 de 3 séries NÃO conclui o exercício (persiste IN_PROGRESS); 3 de 3 séries conclui (DONE)', async () => {
+      const repo = mockRepo();
+      repo.findById.mockResolvedValue({ id: 'log-1', userId: 'aluna-1', workoutId: 'w1' } as never);
+      repo.findWorkoutExercise = jest
+        .fn()
+        .mockResolvedValue({ id: 'we-1', mode: ExerciseMode.REPS, sets: 3 });
+      const useCase = new PatchExerciseLogUseCase(repo, cache);
+
+      // 1 de 3 séries (mesmo enviando DONE, API rebaixa para IN_PROGRESS)
+      const partial = await useCase.execute('aluna-1', 'log-1', 'we-1', {
+        status: ExerciseStatus.DONE,
+        sets: [{ setNumber: 1, weight: 30, reps: 12 }],
+      });
+      expect(partial).toEqual({
+        ok: true,
+        status: ExerciseStatus.IN_PROGRESS,
+        setsCompleted: 1,
+        setsPrescribed: 3,
+      });
+      expect(repo.upsertExerciseLog).toHaveBeenLastCalledWith(
+        'log-1',
+        'we-1',
+        expect.objectContaining({
+          status: ExerciseStatus.IN_PROGRESS,
+          setsCompleted: 1,
+        }),
+      );
+
+      // 3 de 3 séries conclui de verdade
+      const completed = await useCase.execute('aluna-1', 'log-1', 'we-1', {
+        status: ExerciseStatus.IN_PROGRESS,
+        sets: [
+          { setNumber: 1, weight: 30, reps: 12 },
+          { setNumber: 2, weight: 30, reps: 12 },
+          { setNumber: 3, weight: 32, reps: 10 },
+        ],
+      });
+      expect(completed).toEqual({
+        ok: true,
+        status: ExerciseStatus.DONE,
+        setsCompleted: 3,
+        setsPrescribed: 3,
+      });
+      expect(repo.upsertExerciseLog).toHaveBeenLastCalledWith(
+        'log-1',
+        'we-1',
+        expect.objectContaining({
+          status: ExerciseStatus.DONE,
+          setsCompleted: 3,
+          loadUsed: 32,
+        }),
+      );
     });
   });
 
@@ -196,6 +252,93 @@ describe('WorkoutLogs — autorização e validação', () => {
 
       const res = await useCase.execute('aluna-1', 'w1');
       expect(res['we-1']).toMatchObject({ loadUsed: 40 });
+    });
+  });
+
+  describe('CompleteSessionUseCase (resumo real na finalização)', () => {
+    it('finalizar com apenas 1 de 3 séries reflete 0 exercícios concluídos e não conclui desafio', async () => {
+      const repo = mockRepo();
+      const cache = {
+        invalidarUsuario: jest.fn().mockResolvedValue(1),
+      } as unknown as CacheService;
+      const completeProgram = {
+        execute: jest.fn().mockResolvedValue({ completed: true }),
+      } as unknown as CompleteProgramIfFinishedUseCase;
+
+      repo.findById.mockResolvedValue({
+        id: 'log-1',
+        userId: 'aluna-1',
+        workoutId: 'w1',
+        programAssignmentId: 'pa-1',
+      } as never);
+      repo.findSessionProgressContext = jest.fn().mockResolvedValue({
+        prescribed: [{ id: 'we-1', mode: ExerciseMode.REPS, sets: 3 }],
+        exerciseLogs: [
+          {
+            workoutExerciseId: 'we-1',
+            status: ExerciseStatus.IN_PROGRESS,
+            setsCompleted: 1,
+            sets: [{ setNumber: 1 }],
+          },
+        ],
+      });
+      repo.complete.mockResolvedValue({ id: 'log-1', completed: true } as never);
+
+      const useCase = new CompleteSessionUseCase(repo, cache, completeProgram);
+      const result = await useCase.execute('aluna-1', 'log-1');
+
+      expect(result.summary).toMatchObject({
+        totalExercises: 1,
+        doneExercises: 0,
+        inProgressExercises: 1,
+        completedSets: 1,
+        prescribedSets: 3,
+        completionPct: 33,
+      });
+      expect(completeProgram.execute).not.toHaveBeenCalled();
+      expect(result.programCompletion).toBeNull();
+    });
+
+    it('finalizar com 3 de 3 séries reflete 100% e avalia conclusão do programa', async () => {
+      const repo = mockRepo();
+      const cache = {
+        invalidarUsuario: jest.fn().mockResolvedValue(1),
+      } as unknown as CacheService;
+      const completeProgram = {
+        execute: jest.fn().mockResolvedValue({ completed: true }),
+      } as unknown as CompleteProgramIfFinishedUseCase;
+
+      repo.findById.mockResolvedValue({
+        id: 'log-1',
+        userId: 'aluna-1',
+        workoutId: 'w1',
+        programAssignmentId: 'pa-1',
+      } as never);
+      repo.findSessionProgressContext = jest.fn().mockResolvedValue({
+        prescribed: [{ id: 'we-1', mode: ExerciseMode.REPS, sets: 3 }],
+        exerciseLogs: [
+          {
+            workoutExerciseId: 'we-1',
+            status: ExerciseStatus.DONE,
+            setsCompleted: 3,
+            sets: [{ setNumber: 1 }, { setNumber: 2 }, { setNumber: 3 }],
+          },
+        ],
+      });
+      repo.complete.mockResolvedValue({ id: 'log-1', completed: true } as never);
+
+      const useCase = new CompleteSessionUseCase(repo, cache, completeProgram);
+      const result = await useCase.execute('aluna-1', 'log-1');
+
+      expect(result.summary).toMatchObject({
+        totalExercises: 1,
+        doneExercises: 1,
+        inProgressExercises: 0,
+        completedSets: 3,
+        prescribedSets: 3,
+        completionPct: 100,
+      });
+      expect(completeProgram.execute).toHaveBeenCalledWith('aluna-1', 'w1', 'pa-1');
     });
   });
 });

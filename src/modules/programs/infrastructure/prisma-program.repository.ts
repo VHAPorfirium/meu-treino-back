@@ -349,6 +349,9 @@ export class PrismaProgramRepository implements ProgramRepository {
       select: {
         dayKey: true,
         exerciseLogs: {
+          where: {
+            status: { in: ['DONE', 'REPLACED'] },
+          },
           select: {
             loadUsed: true,
             actualExerciseId: true,

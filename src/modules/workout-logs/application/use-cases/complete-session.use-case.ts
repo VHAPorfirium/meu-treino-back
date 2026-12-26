@@ -15,6 +15,10 @@ import {
   CompleteProgramIfFinishedUseCase,
   ProgramCompletionResult,
 } from '../../../programs/application/use-cases/complete-program-if-finished.use-case';
+import {
+  SessionCompletionSummary,
+  summarizeSessionProgress,
+} from '../../domain/exercise-progress-policy';
 
 @Injectable()
 export class CompleteSessionUseCase {
@@ -32,14 +36,30 @@ export class CompleteSessionUseCase {
     if (!log) throw new NotFoundException('Sessão não encontrada');
     if (log.userId !== userId)
       throw new ForbiddenException('Sessão de outro usuário');
+
+    const progressContext = this.repo.findSessionProgressContext
+      ? await this.repo.findSessionProgressContext(logId)
+      : null;
+    const summary: SessionCompletionSummary | null = progressContext
+      ? summarizeSessionProgress(
+          progressContext.prescribed,
+          progressContext.exerciseLogs,
+        )
+      : null;
+
     const feito = await this.repo.complete(logId);
     await invalidarProgresso(this.cache, userId);
-    const programCompletion = await this.checkProgramCompletion(
-      userId,
-      log.workoutId,
-      log.programAssignmentId ?? null,
-    );
-    return { ...feito, programCompletion };
+
+    const hasRealCompletion =
+      !summary || summary.doneExercises + summary.replacedExercises > 0;
+    const programCompletion = hasRealCompletion
+      ? await this.checkProgramCompletion(
+          userId,
+          log.workoutId,
+          log.programAssignmentId ?? null,
+        )
+      : null;
+    return { ...feito, summary, programCompletion };
   }
 
   /**

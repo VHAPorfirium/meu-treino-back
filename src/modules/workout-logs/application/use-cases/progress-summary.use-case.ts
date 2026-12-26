@@ -79,6 +79,11 @@ export class ProgressSummaryUseCase {
             where: { dayKey: { gte: since90Key }, ...whereUser },
             orderBy: [{ dayKey: 'asc' }, { date: 'asc' }],
             include: {
+              workout: {
+                select: {
+                  _count: { select: { exercises: true } },
+                },
+              },
               exerciseLogs: {
                 include: {
                   workoutExercise: {
@@ -119,17 +124,22 @@ export class ProgressSummaryUseCase {
       .map(([week, count]) => ({ week, count }))
       .sort((a, b) => a.week.localeCompare(b.week));
 
-    // ---------- aderência (DONE / total marcados) ----------
+    // ---------- aderência (DONE / total prescrito ou registrado) ----------
+    // IN_PROGRESS (ex.: 1/3 séries) NÃO conta como exercício concluído.
     const logs30 = logs.filter((l) => inDayRange(logDay(l), since30Key, todayKey));
     const logs60 = logs.filter((l) => inDayRange(logDay(l), since60Key, prev30EndKey));
     const adher = (list: typeof logs) => {
       let done = 0;
       let total = 0;
-      for (const l of list)
+      for (const l of list) {
+        const prescribedCount =
+          (l as { workout?: { _count?: { exercises?: number } } }).workout?._count
+            ?.exercises ?? 0;
+        total += Math.max(l.exerciseLogs.length, prescribedCount);
         for (const e of l.exerciseLogs) {
-          total++;
           if (e.status === ExerciseStatus.DONE) done++;
         }
+      }
       return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
     };
     const a30 = adher(logs30);
@@ -164,8 +174,11 @@ export class ProgressSummaryUseCase {
     const volume = (list: typeof logs) => {
       let v = 0;
       for (const l of list)
-        for (const e of l.exerciseLogs)
-          if (e.loadUsed) v += e.loadUsed * (e.setsCompleted ?? 1);
+        for (const e of l.exerciseLogs) {
+          if (e.status === ExerciseStatus.SKIPPED || !e.loadUsed) continue;
+          const sets = e.setsCompleted ?? 1;
+          if (sets > 0) v += e.loadUsed * sets;
+        }
       return v;
     };
     const v30 = volume(logs30);
@@ -182,7 +195,10 @@ export class ProgressSummaryUseCase {
     const segundosCardio = (list: typeof logs) => {
       let t = 0;
       for (const l of list)
-        for (const e of l.exerciseLogs) t += e.totalSeconds ?? 0;
+        for (const e of l.exerciseLogs) {
+          if (e.status === ExerciseStatus.SKIPPED) continue;
+          t += e.totalSeconds ?? 0;
+        }
       return t;
     };
     const c30 = segundosCardio(logs30);
@@ -197,7 +213,15 @@ export class ProgressSummaryUseCase {
     for (const l of logs) {
       const k = logDay(l);
       if (!inDayRange(k, since30Key, todayKey)) continue;
-      const level = l.completed ? 3 : 2; // completo = verde, aberto/parcial = âmbar
+      const hasFinishedExercise = l.exerciseLogs.some(
+        (e) => e.status === ExerciseStatus.DONE || e.status === ExerciseStatus.REPLACED,
+      );
+      const hasPartialExercise = l.exerciseLogs.some(
+        (e) => e.status === ExerciseStatus.IN_PROGRESS,
+      );
+      const fullyDone =
+        l.completed && hasFinishedExercise && !hasPartialExercise;
+      const level = fullyDone ? 3 : 2; // completo real = verde, aberto/parcial = âmbar
       dayStatus[k] = Math.max(dayStatus[k] ?? 0, level);
     }
     const heatmap: { date: string; level: number }[] = [];
@@ -225,7 +249,11 @@ export class ProgressSummaryUseCase {
           replaced[`${baseName} → ${toName}`] =
             (replaced[`${baseName} → ${toName}`] ?? 0) + 1;
         }
-        if (e.loadUsed != null) {
+        if (
+          e.status !== ExerciseStatus.SKIPPED &&
+          e.loadUsed != null &&
+          (e.setsCompleted ?? 1) > 0
+        ) {
           const eff =
             e.status === ExerciseStatus.REPLACED && e.actualExercise
               ? e.actualExercise.namePt || e.actualExercise.name

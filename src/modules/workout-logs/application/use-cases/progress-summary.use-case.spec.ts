@@ -155,4 +155,42 @@ describe('ProgressSummaryUseCase — fuso local (dayKey)', () => {
       ]),
     );
   });
+
+  it('exercício IN_PROGRESS (1/3 séries) não conta como DONE na aderência nem como dia cheio no heatmap', async () => {
+    const prisma = {
+      workoutLog: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'log-parcial',
+            dayKey: '2026-09-14',
+            date: new Date('2026-09-14T15:00:00Z'),
+            completed: true,
+            workout: { _count: { exercises: 2 } },
+            exerciseLogs: [
+              {
+                status: ExerciseStatus.IN_PROGRESS,
+                loadUsed: 40,
+                setsCompleted: 1,
+                totalSeconds: null,
+                note: null,
+                actualExercise: null,
+                workoutExercise: {
+                  exercise: { id: 'e1', name: 'bench press', namePt: 'Supino reto' },
+                },
+              },
+            ],
+          },
+        ]),
+      },
+    } as unknown as PrismaService;
+
+    const useCase = new ProgressSummaryUseCase(prisma, {} as CacheService);
+    const summary = await useCase.calcular('aluna-1', new Date('2026-09-14T18:00:00Z'));
+
+    expect(summary.adherence.completedExercises).toBe(0);
+    expect(summary.adherence.totalExercises).toBe(2);
+    expect(summary.adherence.pct).toBe(0);
+    expect(summary.cargaTotal.current).toBe(40); // apenas 1 série registrada, não 3
+    expect(summary.heatmap.find((d) => d.date === '2026-09-14')?.level).toBe(2);
+  });
 });

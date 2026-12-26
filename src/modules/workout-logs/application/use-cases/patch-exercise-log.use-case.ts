@@ -12,6 +12,7 @@ import {
 } from '../../domain/workout-log.repository';
 import { PatchExerciseLogDto } from '../dto/patch-exercise-log.dto';
 import { CacheService } from '../../../../shared/cache/cache.service';
+import { resolveExerciseLogStatus } from '../../domain/exercise-progress-policy';
 import { invalidarProgresso } from './invalida-progresso';
 
 @Injectable()
@@ -35,12 +36,17 @@ export class PatchExerciseLogUseCase {
     // Sessão finalizada continua aceitando PATCH: o replay da fila offline (E5)
     // pode chegar depois do `complete` e precisa ser inofensivo (idempotente).
 
-    const belongsToWorkout = await this.repo.workoutExerciseBelongsToWorkout(
-      log.workoutId,
-      workoutExerciseId,
-    );
-    if (!belongsToWorkout) {
-      throw new NotFoundException('Exercício não encontrado neste treino');
+    const prescribed = this.repo.findWorkoutExercise
+      ? await this.repo.findWorkoutExercise(log.workoutId, workoutExerciseId)
+      : null;
+    if (!prescribed) {
+      const belongsToWorkout = await this.repo.workoutExerciseBelongsToWorkout(
+        log.workoutId,
+        workoutExerciseId,
+      );
+      if (!belongsToWorkout) {
+        throw new NotFoundException('Exercício não encontrado neste treino');
+      }
     }
 
     if (dto.status === ExerciseStatus.REPLACED) {
@@ -80,10 +86,19 @@ export class PatchExerciseLogUseCase {
         : null;
     }
 
+    const effectiveStatus = prescribed
+      ? resolveExerciseLogStatus({
+          requestedStatus: dto.status,
+          mode: prescribed.mode,
+          prescribedSets: prescribed.sets,
+          loggedSetsCount: setsCompleted,
+        })
+      : dto.status;
+
     await this.repo.upsertExerciseLog(logId, workoutExerciseId, {
-      status: dto.status,
+      status: effectiveStatus,
       actualExerciseId:
-        dto.status === ExerciseStatus.REPLACED ? dto.actualExerciseId : null,
+        effectiveStatus === ExerciseStatus.REPLACED ? dto.actualExerciseId : null,
       loadUsed,
       setsCompleted,
       totalSeconds,
@@ -97,6 +112,11 @@ export class PatchExerciseLogUseCase {
     });
 
     await invalidarProgresso(this.cache, log.userId);
-    return { ok: true };
+    return {
+      ok: true,
+      status: effectiveStatus,
+      setsCompleted,
+      setsPrescribed: prescribed?.sets ?? null,
+    };
   }
 }
