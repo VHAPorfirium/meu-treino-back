@@ -20,6 +20,7 @@ import { UsersModule } from './modules/users/users.module';
 import { ExercisesModule } from './modules/exercises/exercises.module';
 import { MuscleGroupsModule } from './modules/muscle-groups/muscle-groups.module';
 import { WorkoutsModule } from './modules/workouts/workouts.module';
+import { WorkoutReschedulesModule } from './modules/workout-reschedules/workout-reschedules.module';
 import { WorkoutLogsModule } from './modules/workout-logs/workout-logs.module';
 import { HealthModule } from './modules/health/health.module';
 import { NotesModule } from './modules/notes/notes.module';
@@ -47,6 +48,7 @@ import { AdminModule } from './modules/admin/admin.module';
     ExercisesModule,
     MuscleGroupsModule,
     WorkoutsModule,
+    WorkoutReschedulesModule,
     WorkoutLogsModule,
     PushModule,
     NotesModule,
