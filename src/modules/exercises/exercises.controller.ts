@@ -14,6 +14,8 @@ import { AuthUser } from '../../shared/auth/jwt-payload';
 import { Roles } from '../../shared/auth/roles.decorator';
 import { CreateExerciseDto } from './application/dto/create-exercise.dto';
 import { ListExercisesQuery } from './application/dto/list-exercises.query';
+import { SimilarExercisesQuery } from './application/dto/similar-exercises.query';
+import { SuggestSimilarExercisesUseCase } from './application/use-cases/suggest-similar-exercises.use-case';
 import { CreateExerciseUseCase } from './application/use-cases/create-exercise.use-case';
 import {
   ListEquipmentUseCase,
@@ -38,6 +40,7 @@ export class ExercisesController {
     private readonly listFavoriteExercises: ListFavoriteExercisesUseCase,
     private readonly addFavoriteExercise: AddFavoriteExerciseUseCase,
     private readonly removeFavoriteExercise: RemoveFavoriteExerciseUseCase,
+    private readonly suggestSimilarExercises: SuggestSimilarExercisesUseCase,
   ) {}
 
   // GET /api/exercises?muscleGroup=&equipment=&search=&onlyOwn=&page=&pageSize=
@@ -47,7 +50,14 @@ export class ExercisesController {
     return this.listExercises.execute(query, user);
   }
 
-  // POST /api/exercises { name, muscleGroupId, target, equipment?, instructions? }  (PERSONAL | ADMIN)
+  // GET /api/exercises/similar?name=supino — já existe no catálogo? (antes de /:id)
+  @Roles(Role.PERSONAL, Role.ADMIN)
+  @Get('similar')
+  similar(@Query() { name }: SimilarExercisesQuery) {
+    return this.suggestSimilarExercises.execute(name);
+  }
+
+  // POST /api/exercises { name, muscleGroupId, target, equipment?, instructions?, photoPath?, videoPath? }  (PERSONAL | ADMIN)
   @Roles(Role.PERSONAL, Role.ADMIN)
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateExerciseDto) {

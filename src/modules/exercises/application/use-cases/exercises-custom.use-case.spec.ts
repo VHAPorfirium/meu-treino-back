@@ -112,6 +112,9 @@ describe('Exercícios próprios do Personal — criação, listagem e isolamento
       async findById(id) {
         return store.get(id) ?? null;
       },
+      async listCatalogSummaries() {
+        return Array.from(store.values()).filter((ex) => ex.createdById === null);
+      },
       async findManyByIds(ids) {
         return ids
           .map((id) => store.get(id))

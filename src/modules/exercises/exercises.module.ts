@@ -14,6 +14,7 @@ import {
   ListFavoriteExercisesUseCase,
   RemoveFavoriteExerciseUseCase,
 } from './application/use-cases/favorite-exercises.use-cases';
+import { SuggestSimilarExercisesUseCase } from './application/use-cases/suggest-similar-exercises.use-case';
 import { FAVORITE_EXERCISE_REPOSITORY } from './domain/favorite-exercise.repository';
 import { PrismaFavoriteExerciseRepository } from './infrastructure/prisma-favorite-exercise.repository';
 
@@ -30,6 +31,7 @@ import { PrismaFavoriteExerciseRepository } from './infrastructure/prisma-favori
     ListFavoriteExercisesUseCase,
     AddFavoriteExerciseUseCase,
     RemoveFavoriteExerciseUseCase,
+    SuggestSimilarExercisesUseCase,
   ],
   exports: [EXERCISE_REPOSITORY],
 })

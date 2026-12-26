@@ -5,6 +5,7 @@ import {
   CreateExerciseInput,
   EquipamentoOpcao,
   ExerciseRepository,
+  ExerciseSummary,
   ListExercisesFilter,
   PaginatedExercises,
 } from '../domain/exercise.repository';
@@ -137,6 +138,24 @@ export class PrismaExerciseRepository implements ExerciseRepository {
 
   create(input: CreateExerciseInput): Promise<Exercise> {
     return this.prisma.exercise.create({ data: input });
+  }
+
+  listCatalogSummaries(): Promise<ExerciseSummary[]> {
+    return this.prisma.exercise.findMany({
+      where: this.visibilityWhere(),
+      select: {
+        id: true,
+        name: true,
+        namePt: true,
+        target: true,
+        targetPt: true,
+        bodyPart: true,
+        equipment: true,
+        equipmentPt: true,
+        gifUrl: true,
+        thumbnailUrl: true,
+      },
+    });
   }
 
   async findAlternatives(exerciseId: string): Promise<Exercise[]> {
