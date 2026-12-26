@@ -11,6 +11,8 @@ import { MyHistoryUseCase } from './application/use-cases/my-history.use-case';
 import { ProgressSummaryUseCase } from './application/use-cases/progress-summary.use-case';
 import { GetLastPerformanceUseCase } from './application/use-cases/get-last-performance.use-case';
 import { GetExerciseStatsUseCase } from './application/use-cases/get-exercise-stats.use-case';
+import { CloseForgottenSessionsUseCase } from './application/use-cases/close-forgotten-sessions.use-case';
+import { ForgottenSessionsScheduler } from './infrastructure/forgotten-sessions.scheduler';
 import { ListAttentionItemsUseCase } from './application/use-cases/list-attention-items.use-case';
 
 @Module({
@@ -27,6 +29,8 @@ import { ListAttentionItemsUseCase } from './application/use-cases/list-attentio
     GetLastPerformanceUseCase,
     GetExerciseStatsUseCase,
     ListAttentionItemsUseCase,
+    CloseForgottenSessionsUseCase,
+    ForgottenSessionsScheduler,
   ],
 })
 export class WorkoutLogsModule {}
