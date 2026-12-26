@@ -10,6 +10,7 @@ import { PrismaService } from '../../../shared/prisma/prisma.service';
 import {
   LastPerformanceRecord,
   PrescribedWorkoutExercise,
+  SessionOrigin,
   UpsertExerciseLogData,
   WorkoutLogRepository,
   WorkoutLogWithEntries,
@@ -71,15 +72,10 @@ export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
     userId: string,
     workoutId: string,
     dayKey: string,
-    programAssignmentId?: string | null,
+    origin: SessionOrigin = {},
   ): Promise<WorkoutLogWithEntries> {
     return this.prisma.workoutLog.create({
-      data: {
-        userId,
-        workoutId,
-        dayKey,
-        ...(programAssignmentId ? { programAssignmentId } : {}),
-      },
+      data: { userId, workoutId, dayKey, ...origin },
       include: ENTRIES_INCLUDE,
     });
   }

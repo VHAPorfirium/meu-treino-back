@@ -51,6 +51,12 @@ export function somarDias(chave: string, dias: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Dia da semana (0 = domingo) de uma chave 'YYYY-MM-DD'. */
+export function diaDaSemanaDaChave(chave: string): number {
+  const [ano, mes, dia] = chave.split('-').map(Number);
+  return new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay();
+}
+
 /** Segunda-feira ('YYYY-MM-DD') da semana local à qual `chave` pertence. */
 export function inicioDaSemanaLocal(chave: string): string {
   const [ano, mes, dia] = chave.split('-').map(Number);
@@ -58,19 +64,4 @@ export function inicioDaSemanaLocal(chave: string): string {
   const offsetSegunda = (d.getUTCDay() + 6) % 7; // segunda = 0 ... domingo = 6
   d.setUTCDate(d.getUTCDate() - offsetSegunda);
   return d.toISOString().slice(0, 10);
-}
-
-/**
- * Próxima data (exclusiva: nunca hoje) em que cai `dayOfWeek`.
- * `dayOfWeek` nulo = treino sem dia fixo → libera amanhã.
- */
-export function proximaOcorrencia(
-  dayOfWeek: number | null | undefined,
-  hoje: string = diaLocal(),
-): string {
-  if (dayOfWeek == null) return somarDias(hoje, 1);
-  const [ano, mes, dia] = hoje.split('-').map(Number);
-  const atual = new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay();
-  const delta = (dayOfWeek - atual + 7) % 7;
-  return somarDias(hoje, delta === 0 ? 7 : delta);
 }

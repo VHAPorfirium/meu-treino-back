@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WorkoutReschedulesModule } from '../workout-reschedules/workout-reschedules.module';
 import { ProgramsModule } from '../programs/programs.module';
 import { WorkoutLogsController } from './workout-logs.controller';
 import { WORKOUT_LOG_REPOSITORY } from './domain/workout-log.repository';
@@ -16,7 +17,7 @@ import { ForgottenSessionsScheduler } from './infrastructure/forgotten-sessions.
 import { ListAttentionItemsUseCase } from './application/use-cases/list-attention-items.use-case';
 
 @Module({
-  imports: [ProgramsModule],
+  imports: [ProgramsModule, WorkoutReschedulesModule],
   controllers: [WorkoutLogsController],
   providers: [
     { provide: WORKOUT_LOG_REPOSITORY, useClass: PrismaWorkoutLogRepository },

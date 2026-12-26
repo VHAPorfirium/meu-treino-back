@@ -342,6 +342,11 @@ export class AcceptLinkUseCase {
           await tx.workoutAssignment.deleteMany({
             where: { workoutId: oldWorkout.id, userId: traineeId },
           });
+          // o que o aluno remarcou continua remarcado no treino copiado
+          await tx.workoutReschedule.updateMany({
+            where: { workoutId: oldWorkout.id, userId: traineeId },
+            data: { workoutId: clonedWorkout.id },
+          });
           portedWorkoutsCount += 1;
         }
 
@@ -403,6 +408,10 @@ export class AcceptLinkUseCase {
         });
         await tx.workoutAssignment.deleteMany({
           where: { workoutId: oldWorkout.id, userId: traineeId },
+        });
+        await tx.workoutReschedule.updateMany({
+          where: { workoutId: oldWorkout.id, userId: traineeId },
+          data: { workoutId: clonedWorkout.id },
         });
         portedWorkoutsCount += 1;
       }

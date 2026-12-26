@@ -1,4 +1,4 @@
-import { diaDaSemanaLocal, diaLocal, proximaOcorrencia, somarDias } from './dia-local';
+import { diaDaSemanaDaChave, diaDaSemanaLocal, diaLocal, somarDias } from './dia-local';
 
 /**
  * O E9 depende inteiramente disto estar certo. O servidor roda em UTC e a aluna
@@ -26,29 +26,14 @@ describe('dia local vs. dia UTC do servidor', () => {
   });
 });
 
-describe('próxima liberação do treino', () => {
-  it('concluiu na segunda → libera só na segunda seguinte (nunca hoje)', () => {
-    expect(proximaOcorrencia(1, '2026-09-14')).toBe('2026-09-21');
-  });
-
-  it('treino de quarta, concluído na segunda → libera na quarta', () => {
-    expect(proximaOcorrencia(3, '2026-09-14')).toBe('2026-09-16');
-  });
-
-  it('treino de domingo, concluído na segunda → libera no domingo seguinte', () => {
-    expect(proximaOcorrencia(0, '2026-09-14')).toBe('2026-09-20');
-  });
-
-  it('treino sem dia fixo → libera amanhã', () => {
-    expect(proximaOcorrencia(null, '2026-09-14')).toBe('2026-09-15');
-  });
-
-  it('atravessa a virada do mês', () => {
+describe('contas com a chave do dia', () => {
+  it('atravessa a virada do mês e do ano', () => {
     expect(somarDias('2026-09-30', 1)).toBe('2026-10-01');
-    expect(proximaOcorrencia(4, '2026-09-30')).toBe('2026-10-01'); // quarta -> quinta
+    expect(somarDias('2026-12-31', 1)).toBe('2027-01-01');
   });
 
-  it('atravessa a virada do ano', () => {
-    expect(somarDias('2026-12-31', 1)).toBe('2027-01-01');
+  it('diz o dia da semana sem depender do fuso do servidor', () => {
+    expect(diaDaSemanaDaChave('2026-12-22')).toBe(2);
+    expect(diaDaSemanaDaChave('2026-12-27')).toBe(0);
   });
 });

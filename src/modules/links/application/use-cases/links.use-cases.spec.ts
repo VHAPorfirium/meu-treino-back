@@ -170,6 +170,7 @@ describe('LinksModule — ciclo de vida de vínculos e Copy-on-Transfer', () => 
           .mockResolvedValueOnce({ id: 'w-prog-b-clone' })
           .mockResolvedValueOnce({ id: 'w-avulso-b-clone' }),
       },
+      workoutReschedule: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       workoutAssignment: {
         create: jest.fn().mockResolvedValue({ id: 'wa-new' }),
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -230,6 +231,13 @@ describe('LinksModule — ciclo de vida de vínculos e Copy-on-Transfer', () => 
     expect(tx.workoutAssignment.deleteMany).toHaveBeenCalledWith({
       where: { workoutId: 'w-avulso-a', userId: 'u-trainee' },
     });
+    // O que o aluno remarcou acompanha o treino copiado
+    for (const oldWorkoutId of ['w-prog-a', 'w-avulso-a']) {
+      expect(tx.workoutReschedule.updateMany).toHaveBeenCalledWith({
+        where: { workoutId: oldWorkoutId, userId: 'u-trainee' },
+        data: { workoutId: expect.any(String) },
+      });
+    }
     // Também limpa assignments de treinos INATIVOS de outros personais
     expect(tx.workoutAssignment.deleteMany).toHaveBeenCalledWith({
       where: {

@@ -45,6 +45,13 @@ export interface PrescribedWorkoutExercise {
   reps: string | null;
 }
 
+/** De onde vem a sessão que está sendo aberta. */
+export interface SessionOrigin {
+  programAssignmentId?: string | null;
+  /** Dia da rotina, quando o aluno remarcou o treino para hoje. */
+  rescheduledFromDayKey?: string | null;
+}
+
 export interface WorkoutLogRepository {
   /**
    * E9 — a sessão de um DIA LOCAL, esteja ela aberta ou concluída.
@@ -62,7 +69,7 @@ export interface WorkoutLogRepository {
     userId: string,
     workoutId: string,
     dayKey: string,
-    programAssignmentId?: string | null,
+    origin?: SessionOrigin,
   ): Promise<WorkoutLogWithEntries>;
 
   findById(id: string): Promise<WorkoutLog | null>;
