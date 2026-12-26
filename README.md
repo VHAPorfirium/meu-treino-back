@@ -98,6 +98,16 @@ O `prisma/seed.ts`:
 
 ---
 
+## Sessões esquecidas
+
+Ao subir e a cada 15 minutos, a API fecha as sessões abertas há mais de 6 horas ou de um dia anterior:
+- com pelo menos um exercício marcado, conclui pela mesma regra do finalizar manual (inclusive programa/jornada);
+- sem nenhuma marcação, descarta a sessão.
+
+Cada fechamento gera uma linha no log: procure por `Sessão fechada automaticamente`.
+
+---
+
 ## Endpoints
 
 Base: `/api` · Auth: cookie `mt_token` (`HttpOnly; SameSite=Lax`) ou `Authorization: Bearer <jwt>`
