@@ -127,7 +127,7 @@ Base: `/api` · Auth: cookie `mt_token` (`HttpOnly; SameSite=Lax`) ou `Authoriza
 | POST | `/workout-logs` `{ workoutId }` | TRAINEE |
 | PATCH | `/workout-logs/:id/exercises/:weId` | TRAINEE |
 | PATCH | `/workout-logs/:id/complete` | TRAINEE |
-| GET | `/workout-logs/history?limit=&offset=` | ADMIN |
+| GET | `/workout-logs/history?limit=&offset=&userId=` | ADMIN |
 | GET | `/workout-logs/my-history?limit=&offset=` | TRAINEE |
 | GET | `/workout-logs/progress-summary?userId=` | ADMIN |
 | GET/POST/PATCH/DELETE | `/programs` · `/programs/current` · `/programs/achievements` | ADMIN / TRAINEE |

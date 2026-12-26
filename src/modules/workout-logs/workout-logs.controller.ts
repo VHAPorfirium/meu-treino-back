@@ -16,7 +16,7 @@ import { AuthUser } from '../../shared/auth/jwt-payload';
 import { OpenSessionDto } from './application/dto/open-session.dto';
 import { PatchExerciseLogDto } from './application/dto/patch-exercise-log.dto';
 import { LastPerformanceQueryDto } from './application/dto/last-performance.query';
-import { HistoryQueryDto } from './application/dto/history.query';
+import { HistoryQueryDto, TraineesHistoryQueryDto } from './application/dto/history.query';
 import { OpenSessionUseCase } from './application/use-cases/open-session.use-case';
 import { PatchExerciseLogUseCase } from './application/use-cases/patch-exercise-log.use-case';
 import { CompleteSessionUseCase } from './application/use-cases/complete-session.use-case';
@@ -94,12 +94,12 @@ export class WorkoutLogsController {
     return this.listAttentionItems.execute(trainer.userId);
   }
 
-  // GET /api/workout-logs/history?limit=&offset=  (PERSONAL) — histórico dos alunos vinculados
+  // GET /api/workout-logs/history?limit=&offset=&userId=  (PERSONAL) — histórico dos alunos vinculados
   @Roles(Role.PERSONAL)
   @Get('history')
   async getHistory(
     @CurrentUser() trainer: AuthUser,
-    @Query() query: HistoryQueryDto,
+    @Query() query: TraineesHistoryQueryDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     const { items, total } = await this.history.execute(query, trainer.userId);
