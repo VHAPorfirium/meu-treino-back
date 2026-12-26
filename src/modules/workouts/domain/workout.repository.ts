@@ -124,10 +124,14 @@ export interface WorkoutRepository {
     scopeUserIds?: string[],
   ): Promise<AssigneeSummary[]>;
 
-  /** Treino ATIVO direcionado ao usuário para o dia da semana (mais recente). */
+  /**
+   * Treino ATIVO direcionado ao usuário para o dia da semana (mais recente).
+   * `ignoredWorkoutIds`: os que o aluno remarcou para outro dia.
+   */
   findAssignedActiveByDay(
     userId: string,
     dayOfWeek: number,
+    ignoredWorkoutIds?: string[],
   ): Promise<WorkoutWithExercises | null>;
 
   /** Treino específico, só se estiver direcionado ao usuário — tela "escolher treino". */

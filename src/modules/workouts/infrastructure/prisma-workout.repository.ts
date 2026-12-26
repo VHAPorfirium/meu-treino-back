@@ -333,12 +333,18 @@ export class PrismaWorkoutRepository implements WorkoutRepository {
   findAssignedActiveByDay(
     userId: string,
     dayOfWeek: number,
+    ignoredWorkoutIds: string[] = [],
   ): Promise<WorkoutWithExercises | null> {
     return this.comAssignments(
       'findAssignedActiveByDay',
       () =>
         this.prisma.workout.findFirst({
-          where: { active: true, dayOfWeek, assignments: { some: { userId } } },
+          where: {
+            id: { notIn: ignoredWorkoutIds },
+            active: true,
+            dayOfWeek,
+            assignments: { some: { userId } },
+          },
           include: FULL_INCLUDE,
           orderBy: { createdAt: 'desc' },
         }),

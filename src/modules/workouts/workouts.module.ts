@@ -4,6 +4,7 @@ import { WORKOUT_REPOSITORY } from './domain/workout.repository';
 import { PrismaWorkoutRepository } from './infrastructure/prisma-workout.repository';
 import { UsersModule } from '../users/users.module';
 import { PushModule } from '../push/push.module';
+import { WorkoutReschedulesModule } from '../workout-reschedules/workout-reschedules.module';
 import { ExercisesModule } from '../exercises/exercises.module';
 import { CreateWorkoutUseCase } from './application/use-cases/create-workout.use-case';
 import { AddExerciseUseCase } from './application/use-cases/add-exercise.use-case';
@@ -23,7 +24,7 @@ import { GetWorkoutSessionUseCase } from './application/use-cases/get-workout-se
 import { WorkoutSessionBuilder } from './application/services/workout-session-builder.service';
 
 @Module({
-  imports: [UsersModule, PushModule, ExercisesModule],
+  imports: [UsersModule, PushModule, ExercisesModule, WorkoutReschedulesModule],
   controllers: [WorkoutsController],
   providers: [
     { provide: WORKOUT_REPOSITORY, useClass: PrismaWorkoutRepository },

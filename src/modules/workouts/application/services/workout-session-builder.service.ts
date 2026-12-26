@@ -5,7 +5,12 @@ import {
   WorkoutWithExercises,
 } from '../../domain/workout.repository';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
-import { diaLocal, proximaOcorrencia } from '../../../../shared/time/dia-local';
+import { diaLocal } from '../../../../shared/time/dia-local';
+import { findNextScheduledDay } from '../../../workout-reschedules/domain/reschedule-policy';
+import {
+  WORKOUT_RESCHEDULE_REPOSITORY,
+  WorkoutRescheduleRepository,
+} from '../../../workout-reschedules/domain/workout-reschedule.repository';
 
 export type StatusDoDia = 'nao_iniciado' | 'em_andamento' | 'concluido';
 
@@ -29,6 +34,8 @@ export class WorkoutSessionBuilder {
     @Inject(WORKOUT_REPOSITORY)
     private readonly workoutRepository: WorkoutRepository,
     private readonly prisma: PrismaService,
+    @Inject(WORKOUT_RESCHEDULE_REPOSITORY)
+    private readonly rescheduleRepository: WorkoutRescheduleRepository,
   ) {}
 
   async build(userId: string, workout: WorkoutWithExercises, isFallback: boolean) {
@@ -60,7 +67,11 @@ export class WorkoutSessionBuilder {
       status,
       concluidoEm: sessionOfDay?.completed ? sessionOfDay.date.toISOString() : null,
       proximaLiberacao: sessionOfDay?.completed
-        ? proximaOcorrencia(workout.dayOfWeek, todayDayKey)
+        ? findNextScheduledDay(
+            workout,
+            todayDayKey,
+            await this.rescheduleRepository.listSince(userId, todayDayKey),
+          )
         : null,
       workout: {
         id: workout.id,

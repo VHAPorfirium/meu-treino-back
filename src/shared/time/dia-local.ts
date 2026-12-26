@@ -65,18 +65,3 @@ export function inicioDaSemanaLocal(chave: string): string {
   d.setUTCDate(d.getUTCDate() - offsetSegunda);
   return d.toISOString().slice(0, 10);
 }
-
-/**
- * Próxima data (exclusiva: nunca hoje) em que cai `dayOfWeek`.
- * `dayOfWeek` nulo = treino sem dia fixo → libera amanhã.
- */
-export function proximaOcorrencia(
-  dayOfWeek: number | null | undefined,
-  hoje: string = diaLocal(),
-): string {
-  if (dayOfWeek == null) return somarDias(hoje, 1);
-  const [ano, mes, dia] = hoje.split('-').map(Number);
-  const atual = new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay();
-  const delta = (dayOfWeek - atual + 7) % 7;
-  return somarDias(hoje, delta === 0 ? 7 : delta);
-}
