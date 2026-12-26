@@ -113,6 +113,25 @@ export class ProgressSummaryUseCase {
       inDayRange(logDay(l), since60Key, prev30EndKey),
     ).length;
 
+    const weekStartKey = inicioDaSemanaLocal(todayKey);
+    const completedThisWeek = completed.filter((l) =>
+      inDayRange(logDay(l), weekStartKey, todayKey),
+    );
+    const completedToday = completedThisWeek.filter(
+      (l) => logDay(l) === todayKey,
+    );
+    const activeTraineesThisWeek = new Set(
+      completedThisWeek
+        .map((l) => l.userId ?? userId)
+        .filter((id): id is string => Boolean(id)),
+    ).size;
+
+    const thisWeek = {
+      completedSessions: completedThisWeek.length,
+      activeTrainees: activeTraineesThisWeek,
+      todaySessions: completedToday.length,
+    };
+
     const byWeekMap: Record<string, number> = {};
     for (const l of completed) {
       const d = logDay(l);
@@ -315,6 +334,7 @@ export class ProgressSummaryUseCase {
     return {
       // --- campos usados pelo dashboard (design) ---
       sessions: { last30days, delta: last30days - prev30, target: 16 },
+      thisWeek,
       adherence,
       streak,
       cargaTotal,

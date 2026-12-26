@@ -27,7 +27,15 @@ function makePrismaMock(opts?: {
       .mockResolvedValueOnce([{ table_name: 'User' }, { table_name: 'AccessLog' }])
       .mockResolvedValueOnce(migs)
       .mockResolvedValueOnce([
-        { today: 5n, last7: 28n, last30: 110n, completed30: 96n },
+        {
+          today: 5n,
+          thisWeek: 21n,
+          completedThisWeek: 18n,
+          activeTraineesThisWeek: 7n,
+          last7: 28n,
+          last30: 110n,
+          completed30: 96n,
+        },
       ])
       .mockResolvedValueOnce([
         { day: todayKey, event: 'auth.login.success', count: 10n },
@@ -144,6 +152,9 @@ describe('GetAdminOverviewUseCase', () => {
     });
     expect(overview.academy.sessions).toEqual({
       today: 5,
+      thisWeek: 21,
+      completedThisWeek: 18,
+      activeTraineesThisWeek: 7,
       last7Days: 28,
       last30Days: 110,
       completedLast30Days: 96,

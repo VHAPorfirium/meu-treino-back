@@ -9,6 +9,7 @@ import {
 import {
   diaLocal,
   getAppTimezone,
+  inicioDaSemanaLocal,
   somarDias,
 } from '../../../shared/time/dia-local';
 import type { AdminAuditScope } from '../../../shared/auth/platform-admin';
@@ -48,6 +49,9 @@ export interface AdminOverviewResponse {
     };
     sessions: {
       today: number;
+      thisWeek: number;
+      completedThisWeek: number;
+      activeTraineesThisWeek: number;
       last7Days: number;
       last30Days: number;
       completedLast30Days: number;
@@ -94,8 +98,8 @@ function resolveGrafanaUrl(): string | null {
 }
 
 /**
- * Consolida a visão de observabilidade, saúde, performance e uso global da plataforma
- * para o painel exclusivo `/admin` (`@Roles(Role.ADMIN)`).
+ * Consolida os indicadores da academia, acessos e saúde técnica para o painel
+ * exclusivo `/admin` (`@Roles(Role.ADMIN)`).
  *
  * Otimizado para pooler restrito (`connection_limit=1`):
  *  - Agregações de `WorkoutLog` unificadas em 1 query SQL (`COUNT(*) FILTER`) usando `WorkoutLog_dayKey_idx`.
@@ -118,7 +122,7 @@ export class GetAdminOverviewUseCase {
     const dbPart =
       typeof this.cache.lembrarGlobal === 'function'
         ? await this.cache.lembrarGlobal(
-            'admin:overview:db:v1',
+            'admin:overview:db:v2',
             OVERVIEW_DB_CACHE_TTL_MS,
             () => this.loadDatabaseSummary(now),
           )
@@ -149,6 +153,7 @@ export class GetAdminOverviewUseCase {
   }> {
     const tz = getAppTimezone();
     const todayKey = diaLocal(now, tz);
+    const weekStartKey = inicioDaSemanaLocal(todayKey);
     const since7Key = somarDias(todayKey, -6);
     const since30Key = somarDias(todayKey, -29);
     const since24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
@@ -183,6 +188,9 @@ export class GetAdminOverviewUseCase {
       this.prisma.$queryRaw<
         {
           today: bigint | number;
+          thisWeek: bigint | number;
+          completedThisWeek: bigint | number;
+          activeTraineesThisWeek: bigint | number;
           last7: bigint | number;
           last30: bigint | number;
           completed30: bigint | number;
@@ -190,6 +198,9 @@ export class GetAdminOverviewUseCase {
       >`
         SELECT
           COUNT(*) FILTER (WHERE "dayKey" = ${todayKey}) AS "today",
+          COUNT(*) FILTER (WHERE "dayKey" >= ${weekStartKey}) AS "thisWeek",
+          COUNT(*) FILTER (WHERE "dayKey" >= ${weekStartKey} AND "completed" = true) AS "completedThisWeek",
+          COUNT(DISTINCT "userId") FILTER (WHERE "dayKey" >= ${weekStartKey} AND "completed" = true) AS "activeTraineesThisWeek",
           COUNT(*) FILTER (WHERE "dayKey" >= ${since7Key}) AS "last7",
           COUNT(*) FILTER (WHERE "dayKey" >= ${since30Key}) AS "last30",
           COUNT(*) FILTER (WHERE "dayKey" >= ${since30Key} AND "completed" = true) AS "completed30"
@@ -267,6 +278,9 @@ export class GetAdminOverviewUseCase {
     const sRow = sessionStatsRows[0];
     const sessions = {
       today: Number(sRow?.today ?? 0),
+      thisWeek: Number(sRow?.thisWeek ?? 0),
+      completedThisWeek: Number(sRow?.completedThisWeek ?? 0),
+      activeTraineesThisWeek: Number(sRow?.activeTraineesThisWeek ?? 0),
       last7Days: Number(sRow?.last7 ?? 0),
       last30Days: Number(sRow?.last30 ?? 0),
       completedLast30Days: Number(sRow?.completed30 ?? 0),
