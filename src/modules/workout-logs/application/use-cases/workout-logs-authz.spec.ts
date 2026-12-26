@@ -270,6 +270,7 @@ describe('WorkoutLogs — autorização e validação', () => {
         userId: 'aluna-1',
         workoutId: 'w1',
         programAssignmentId: 'pa-1',
+        dayKey: '2026-11-30',
       } as never);
       repo.findSessionProgressContext = jest.fn().mockResolvedValue({
         prescribed: [{ id: 'we-1', mode: ExerciseMode.REPS, sets: 3 }],
@@ -313,6 +314,7 @@ describe('WorkoutLogs — autorização e validação', () => {
         userId: 'aluna-1',
         workoutId: 'w1',
         programAssignmentId: 'pa-1',
+        dayKey: '2026-11-30',
       } as never);
       repo.findSessionProgressContext = jest.fn().mockResolvedValue({
         prescribed: [{ id: 'we-1', mode: ExerciseMode.REPS, sets: 3 }],
@@ -338,7 +340,12 @@ describe('WorkoutLogs — autorização e validação', () => {
         prescribedSets: 3,
         completionPct: 100,
       });
-      expect(completeProgram.execute).toHaveBeenCalledWith('aluna-1', 'w1', 'pa-1');
+      expect(completeProgram.execute).toHaveBeenCalledWith(
+        'aluna-1',
+        'w1',
+        'pa-1',
+        '2026-11-30',
+      );
     });
   });
 });

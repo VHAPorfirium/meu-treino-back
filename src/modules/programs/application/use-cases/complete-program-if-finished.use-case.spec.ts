@@ -55,11 +55,11 @@ function buildUseCase(currentAssignment: AssignmentWithProgram | null, todayDayK
   const programProgressService = new ProgramProgressService(programRepository);
   jest
     .spyOn(programProgressService, 'calculateForAssignment')
-    .mockImplementation((assignment) =>
+    .mockImplementation((assignment, sessionDayKey = todayDayKey) =>
       ProgramProgressService.prototype.calculateForAssignment.call(
         programProgressService,
         assignment,
-        todayDayKey,
+        sessionDayKey,
       ),
     );
 
@@ -99,6 +99,35 @@ describe('CompleteProgramIfFinishedUseCase', () => {
     const completionResult = await useCase.execute('aluna-1', 'treino-perna');
     expect(completionResult.programCompleted).toBe(false);
     expect(programRepository.markAssignmentCompleted).not.toHaveBeenCalled();
+  });
+
+  it('usa o dia da sessão: treino do dia 29 fechado no dia 30 não encerra o desafio', async () => {
+    const { useCase, programRepository } = buildUseCase(
+      buildAssignment({ programType: ProgramType.CHALLENGE, targetDays: 30 }),
+      '2026-11-30',
+    );
+    const completionResult = await useCase.execute(
+      'aluna-1',
+      'treino-perna',
+      'assignment-1',
+      '2026-11-29',
+    );
+    expect(completionResult.programCompleted).toBe(false);
+    expect(programRepository.markAssignmentCompleted).not.toHaveBeenCalled();
+  });
+
+  it('usa o dia da sessão: treino do último dia fechado no dia seguinte encerra o desafio', async () => {
+    const { useCase } = buildUseCase(
+      buildAssignment({ programType: ProgramType.CHALLENGE, targetDays: 30 }),
+      '2026-12-01',
+    );
+    const completionResult = await useCase.execute(
+      'aluna-1',
+      'treino-perna',
+      'assignment-1',
+      '2026-11-30',
+    );
+    expect(completionResult.programCompleted).toBe(true);
   });
 
   it('nunca encerra um treino contínuo', async () => {
