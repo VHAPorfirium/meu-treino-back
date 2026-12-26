@@ -14,7 +14,14 @@ import { AuthUser } from '../../shared/auth/jwt-payload';
 import { Roles } from '../../shared/auth/roles.decorator';
 import { CreateExerciseDto } from './application/dto/create-exercise.dto';
 import { ListExercisesQuery } from './application/dto/list-exercises.query';
+import { ExerciseMediaUploadDto } from './application/dto/exercise-media-upload.dto';
 import { SimilarExercisesQuery } from './application/dto/similar-exercises.query';
+import { ExerciseMediaService } from './application/exercise-media.service';
+import {
+  DeleteOwnExerciseUseCase,
+  ListOwnExerciseWorkoutsUseCase,
+  UpdateOwnExerciseUseCase,
+} from './application/use-cases/own-exercise.use-cases';
 import { SuggestSimilarExercisesUseCase } from './application/use-cases/suggest-similar-exercises.use-case';
 import { CreateExerciseUseCase } from './application/use-cases/create-exercise.use-case';
 import {
@@ -41,6 +48,10 @@ export class ExercisesController {
     private readonly addFavoriteExercise: AddFavoriteExerciseUseCase,
     private readonly removeFavoriteExercise: RemoveFavoriteExerciseUseCase,
     private readonly suggestSimilarExercises: SuggestSimilarExercisesUseCase,
+    private readonly updateOwnExercise: UpdateOwnExerciseUseCase,
+    private readonly listOwnExerciseWorkouts: ListOwnExerciseWorkoutsUseCase,
+    private readonly deleteOwnExercise: DeleteOwnExerciseUseCase,
+    private readonly exerciseMedia: ExerciseMediaService,
   ) {}
 
   // GET /api/exercises?muscleGroup=&equipment=&search=&onlyOwn=&page=&pageSize=
@@ -55,6 +66,38 @@ export class ExercisesController {
   @Get('similar')
   similar(@Query() { name }: SimilarExercisesQuery) {
     return this.suggestSimilarExercises.execute(name);
+  }
+
+  // POST /api/exercises/media/upload-url { extension } — o arquivo sobe direto para o Storage
+  @Roles(Role.PERSONAL)
+  @Post('media/upload-url')
+  requestMediaUpload(@CurrentUser() trainer: AuthUser, @Body() dto: ExerciseMediaUploadDto) {
+    return this.exerciseMedia.requestUpload(trainer.userId, dto.extension);
+  }
+
+  // PUT /api/exercises/:id — só o personal que criou
+  @Roles(Role.PERSONAL)
+  @Put(':id')
+  update(
+    @CurrentUser() trainer: AuthUser,
+    @Param('id') exerciseId: string,
+    @Body() dto: CreateExerciseDto,
+  ) {
+    return this.updateOwnExercise.execute(exerciseId, dto, trainer.userId);
+  }
+
+  // DELETE /api/exercises/:id — só o personal que criou; 409 se estiver em algum treino dele
+  @Roles(Role.PERSONAL)
+  @Delete(':id')
+  remove(@CurrentUser() trainer: AuthUser, @Param('id') exerciseId: string) {
+    return this.deleteOwnExercise.execute(exerciseId, trainer.userId);
+  }
+
+  // GET /api/exercises/:id/workouts — treinos do personal que usam o exercício próprio
+  @Roles(Role.PERSONAL)
+  @Get(':id/workouts')
+  workoutsUsing(@CurrentUser() trainer: AuthUser, @Param('id') exerciseId: string) {
+    return this.listOwnExerciseWorkouts.execute(exerciseId, trainer.userId);
   }
 
   // POST /api/exercises { name, muscleGroupId, target, equipment?, instructions?, photoPath?, videoPath? }  (PERSONAL | ADMIN)

@@ -11,6 +11,7 @@ import { AddExercisesBatchUseCase } from '../../../workouts/application/use-case
 import { WorkoutRepository } from '../../../workouts/domain/workout.repository';
 import { ExerciseRepository } from '../../domain/exercise.repository';
 import { FavoriteExerciseRepository } from '../../domain/favorite-exercise.repository';
+import { ExerciseMediaService } from '../exercise-media.service';
 import { CreateExerciseUseCase } from './create-exercise.use-case';
 import { AddFavoriteExerciseUseCase } from './favorite-exercises.use-cases';
 import { GetExerciseUseCase } from './get-exercise.use-case';
@@ -51,6 +52,8 @@ const TRAINEE_USER: AuthUser = {
   username: 'aluno.1',
   mustChangePassword: false,
 };
+
+const noMedia = { describeMedia: () => ({}) } as unknown as ExerciseMediaService;
 
 describe('Exercícios próprios do Personal — criação, listagem e isolamento multi-personal', () => {
   function createInMemoryExercises() {
@@ -167,7 +170,7 @@ describe('Exercícios próprios do Personal — criação, listagem e isolamento
     const { repo } = createInMemoryExercises();
     const cache = makePassThroughCache();
 
-    const createExercise = new CreateExerciseUseCase(repo, cache);
+    const createExercise = new CreateExerciseUseCase(repo, cache, noMedia);
     const listExercises = new ListExercisesUseCase(repo, cache);
     const getExercise = new GetExerciseUseCase(repo, cache);
 
@@ -222,7 +225,7 @@ describe('Exercícios próprios do Personal — criação, listagem e isolamento
     const { repo } = createInMemoryExercises();
     const cache = makePassThroughCache();
 
-    const createExercise = new CreateExerciseUseCase(repo, cache);
+    const createExercise = new CreateExerciseUseCase(repo, cache, noMedia);
     await expect(
       createExercise.execute(
         { name: 'Hack', muscleGroupId: 'mg-legs', target: 'Pernas' },
