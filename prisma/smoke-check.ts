@@ -48,6 +48,7 @@ const EXPECTED_INDEXES = [
   'TrainerTraineeLink_trainerId_status_idx',
   'TrainerTraineeLink_traineeId_status_idx',
   'Exercise_namePt_idx',
+  'Exercise_createdById_idx',
   'ProgressPhoto_path_key',
   'WorkoutLog_userId_workoutId_dayKey_key',
   'WorkoutLog_dayKey_idx',

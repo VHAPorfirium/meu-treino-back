@@ -1,4 +1,14 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
+import {
+  EXERCISE_REPOSITORY,
+  ExerciseRepository,
+} from '../../../exercises/domain/exercise.repository';
 import {
   WORKOUT_REPOSITORY,
   WorkoutRepository,
@@ -15,6 +25,9 @@ export class AddExercisesBatchUseCase {
   constructor(
     @Inject(WORKOUT_REPOSITORY)
     private readonly repo: WorkoutRepository,
+    @Optional()
+    @Inject(EXERCISE_REPOSITORY)
+    private readonly exercises?: ExerciseRepository,
   ) {}
 
   async execute(workoutId: string, dto: AddExercisesBatchDto, trainerId?: string) {
@@ -28,6 +41,19 @@ export class AddExercisesBatchUseCase {
       vistos.add(it.exerciseId);
       return true;
     });
+
+    if (trainerId && this.exercises && items.length > 0) {
+      const requestedIds = items.map((it) => it.exerciseId);
+      const found = await this.exercises.findManyByIds(requestedIds);
+      if (found.length !== requestedIds.length) {
+        throw new NotFoundException('Um ou mais exercícios não foram encontrados');
+      }
+      if (found.some((ex) => ex.createdById && ex.createdById !== trainerId)) {
+        throw new ForbiddenException(
+          'Você não pode adicionar um exercício próprio de outro personal',
+        );
+      }
+    }
 
     return this.repo.addExercisesBatch(workoutId, items.map(normalizaPrescricao));
   }

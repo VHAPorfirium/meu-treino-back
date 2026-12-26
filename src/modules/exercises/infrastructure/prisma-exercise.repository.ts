@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Exercise, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import {
+  CreateExerciseInput,
   EquipamentoOpcao,
   ExerciseRepository,
   ListExercisesFilter,
@@ -17,33 +18,59 @@ export const DEFAULT_PAGE_SIZE = 24; // divisível por 2/3/4 → grid fecha cert
 export class PrismaExerciseRepository implements ExerciseRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Monta o WHERE a partir dos filtros (todos combináveis entre si). */
-  private buildWhere(filter: ListExercisesFilter): Prisma.ExerciseWhereInput {
-    const where: Prisma.ExerciseWhereInput = {};
+  private visibilityWhere(
+    viewerTrainerId?: string | null,
+    onlyOwn = false,
+  ): Prisma.ExerciseWhereInput {
+    if (onlyOwn) {
+      return viewerTrainerId
+        ? { createdById: viewerTrainerId }
+        : { id: '__never_match__' };
+    }
+    if (viewerTrainerId) {
+      return {
+        OR: [{ createdById: null }, { createdById: viewerTrainerId }],
+      };
+    }
+    return { createdById: null };
+  }
 
-    if (filter.muscleGroupId) where.muscleGroupId = filter.muscleGroupId;
-    if (filter.muscleGroupName)
-      where.muscleGroup = { name: filter.muscleGroupName };
-    if (filter.equipment) where.equipment = filter.equipment;
+  /** Monta o WHERE a partir dos filtros (todos combináveis entre si, com isolamento por personal). */
+  private buildWhere(filter: ListExercisesFilter): Prisma.ExerciseWhereInput {
+    const andClauses: Prisma.ExerciseWhereInput[] = [
+      this.visibilityWhere(filter.viewerTrainerId, Boolean(filter.onlyOwn)),
+    ];
+
+    if (filter.muscleGroupId) {
+      andClauses.push({ muscleGroupId: filter.muscleGroupId });
+    }
+    if (filter.muscleGroupName) {
+      andClauses.push({ muscleGroup: { name: filter.muscleGroupName } });
+    }
+    if (filter.equipment) {
+      andClauses.push({ equipment: filter.equipment });
+    }
 
     const q = filter.search?.trim();
     if (q) {
       // E11 — busca nos DOIS idiomas. Quem digita "supino" acha, e quem digita
-      // "bench" continua achando: o catálogo veio em inglês e muita gente (e o
-      // próprio Victor) conhece os exercícios pelo nome original.
-      where.OR = [
-        { name: { contains: q, mode: 'insensitive' } },
-        { namePt: { contains: q, mode: 'insensitive' } },
-        { equipment: { contains: q, mode: 'insensitive' } },
-        { equipmentPt: { contains: q, mode: 'insensitive' } },
-        { target: { contains: q, mode: 'insensitive' } },
-        { targetPt: { contains: q, mode: 'insensitive' } },
-        { bodyPart: { contains: q, mode: 'insensitive' } },
-        { muscleGroup: { displayName: { contains: q, mode: 'insensitive' } } },
-      ];
+      // "bench" continua achando: o catálogo veio em inglês e muita gente
+      // conhece os exercícios pelo nome original.
+      andClauses.push({
+        OR: [
+          { name: { contains: q, mode: 'insensitive' } },
+          { namePt: { contains: q, mode: 'insensitive' } },
+          { equipment: { contains: q, mode: 'insensitive' } },
+          { equipmentPt: { contains: q, mode: 'insensitive' } },
+          { target: { contains: q, mode: 'insensitive' } },
+          { targetPt: { contains: q, mode: 'insensitive' } },
+          { bodyPart: { contains: q, mode: 'insensitive' } },
+          { muscleGroup: { displayName: { contains: q, mode: 'insensitive' } } },
+        ],
+      });
     }
 
-    return where;
+    return { AND: andClauses };
   }
 
   async findMany(filter: ListExercisesFilter): Promise<PaginatedExercises> {
@@ -90,6 +117,27 @@ export class PrismaExerciseRepository implements ExerciseRepository {
     return this.prisma.exercise.findUnique({ where: { id } });
   }
 
+  findManyByIds(ids: string[]): Promise<Pick<Exercise, 'id' | 'createdById'>[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.prisma.exercise.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, createdById: true },
+    });
+  }
+
+  findMuscleGroupById(
+    id: string,
+  ): Promise<{ id: string; name: string; displayName: string } | null> {
+    return this.prisma.muscleGroup.findUnique({
+      where: { id },
+      select: { id: true, name: true, displayName: true },
+    });
+  }
+
+  create(input: CreateExerciseInput): Promise<Exercise> {
+    return this.prisma.exercise.create({ data: input });
+  }
+
   async findAlternatives(exerciseId: string): Promise<Exercise[]> {
     const rows = await this.prisma.exerciseAlternative.findMany({
       where: { baseExerciseId: exerciseId },
@@ -99,9 +147,14 @@ export class PrismaExerciseRepository implements ExerciseRepository {
     return rows.map((r) => r.alt);
   }
 
-  async listEquipment(): Promise<EquipamentoOpcao[]> {
+  async listEquipment(viewerTrainerId?: string | null): Promise<EquipamentoOpcao[]> {
     const rows = await this.prisma.exercise.findMany({
-      where: { equipment: { not: null } },
+      where: {
+        AND: [
+          this.visibilityWhere(viewerTrainerId, false),
+          { equipment: { not: null } },
+        ],
+      },
       distinct: ['equipment'],
       select: { equipment: true, equipmentPt: true },
       orderBy: { equipment: 'asc' },

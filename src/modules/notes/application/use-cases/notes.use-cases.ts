@@ -15,6 +15,7 @@ import {
 import { PushService } from '../../../push/application/push.service';
 import { TrainerAccessService } from '../../../links/application/trainer-access.service';
 import { CreateNoteDto } from '../dto/create-note.dto';
+import { CreateBroadcastNoteDto } from '../dto/create-broadcast-note.dto';
 
 const LIST_LIMIT = 100;
 
@@ -48,6 +49,69 @@ export class CreateNoteUseCase {
       url: '/treino/recados',
     });
     return note;
+  }
+}
+
+/**
+ * PERSONAL → múltiplos alunos vinculados (`ACTIVE`): envia recado em massa mantendo
+ * o isolamento por `trainerLinkId` individual e bloqueando qualquer ID fora da carteira.
+ */
+@Injectable()
+export class BroadcastNoteUseCase {
+  constructor(
+    @Inject(NOTE_REPOSITORY) private readonly notes: NoteRepository,
+    private readonly push: PushService,
+    private readonly trainerAccess: TrainerAccessService,
+  ) {}
+
+  async execute(fromId: string, dto: CreateBroadcastNoteDto) {
+    const text = dto.text.trim();
+    if (!text) {
+      throw new BadRequestException('Escreva a mensagem do recado');
+    }
+
+    const activeLinks = await this.trainerAccess.getActiveLinks(fromId);
+    const linkByTraineeId = new Map(activeLinks.map((l) => [l.traineeId, l.id]));
+
+    let targetIds: string[];
+    if (dto.toIds && dto.toIds.length > 0) {
+      targetIds = Array.from(new Set(dto.toIds));
+      const unauthorized = targetIds.filter((id) => !linkByTraineeId.has(id));
+      if (unauthorized.length > 0) {
+        throw new ForbiddenException(
+          'Só é possível enviar recados para alunos com vínculo ativo',
+        );
+      }
+    } else {
+      targetIds = activeLinks.map((l) => l.traineeId);
+      if (targetIds.length === 0) {
+        throw new BadRequestException(
+          'Você ainda não possui alunos vinculados para enviar recado em massa',
+        );
+      }
+    }
+
+    await Promise.all(
+      targetIds.map((toId) =>
+        this.notes.create({
+          fromId,
+          toId,
+          text,
+          trainerLinkId: linkByTraineeId.get(toId)!,
+        }),
+      ),
+    );
+
+    void this.push.notifyUsers(targetIds, {
+      title: 'Recado do seu personal 📝',
+      body: text.length > 90 ? text.slice(0, 87) + '…' : text,
+      url: '/treino/recados',
+    });
+
+    return {
+      sentCount: targetIds.length,
+      recipientIds: targetIds,
+    };
   }
 }
 

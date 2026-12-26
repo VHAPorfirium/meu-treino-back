@@ -21,7 +21,11 @@ export class MuscleGroupsController {
   private async carregar() {
     const groups = await this.prisma.muscleGroup.findMany({
       orderBy: { displayName: 'asc' },
-      include: { _count: { select: { exercises: true } } },
+      include: {
+        _count: {
+          select: { exercises: { where: { createdById: null } } },
+        },
+      },
     });
     return groups.map((g) => ({
       id: g.id,

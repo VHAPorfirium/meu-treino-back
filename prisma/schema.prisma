@@ -81,6 +81,7 @@ model User {
   actedAccessLogs    AccessLog[]          @relation("AccessLogActor")
   ownedWorkouts      Workout[]            @relation("OwnedWorkouts")
   ownedPrograms      TrainingProgram[]    @relation("OwnedPrograms")
+  createdExercises   Exercise[]           @relation("CreatedExercises")
   trainerLinks       TrainerTraineeLink[] @relation("TrainerLinks")
   traineeLinks       TrainerTraineeLink[] @relation("TraineeLinks")
   createdAt          DateTime             @default(now())
@@ -137,6 +138,8 @@ model Exercise {
   attribution    String? // © Gym visual (licença de mídia)
   muscleGroupId  String
   muscleGroup    MuscleGroup @relation(fields: [muscleGroupId], references: [id])
+  createdById    String? // null = catálogo global; preenchido = exercício próprio do personal
+  createdBy      User?       @relation("CreatedExercises", fields: [createdById], references: [id], onDelete: SetNull)
 
   alternativesFrom ExerciseAlternative[] @relation("BaseExercise")
   alternativesTo   ExerciseAlternative[] @relation("AlternativeExercise")
@@ -149,6 +152,7 @@ model Exercise {
   @@index([target, bodyPart])
   @@index([muscleGroupId])
   @@index([namePt])
+  @@index([createdById])
 }
 
 model ExerciseAlternative {

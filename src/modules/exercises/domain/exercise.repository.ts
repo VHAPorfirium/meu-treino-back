@@ -7,8 +7,26 @@ export interface ListExercisesFilter {
   search?: string;
   /** filtro exato por equipamento (ex: "barbell") */
   equipment?: string;
+  /** quando preenchido, inclui exercícios próprios deste personal além do catálogo global */
+  viewerTrainerId?: string | null;
+  /** quando true, retorna somente os exercícios próprios de `viewerTrainerId` */
+  onlyOwn?: boolean;
   page?: number;
   pageSize?: number;
+}
+
+export interface CreateExerciseInput {
+  externalId: string;
+  name: string;
+  namePt: string;
+  target: string;
+  targetPt: string;
+  bodyPart: string;
+  equipment: string | null;
+  equipmentPt: string | null;
+  instructions: string | null;
+  muscleGroupId: string;
+  createdById: string | null;
 }
 
 /**
@@ -39,6 +57,11 @@ export const EXERCISE_REPOSITORY = Symbol('EXERCISE_REPOSITORY');
 export interface ExerciseRepository {
   findMany(filter: ListExercisesFilter): Promise<PaginatedExercises>;
   findById(id: string): Promise<Exercise | null>;
+  findManyByIds(ids: string[]): Promise<Pick<Exercise, 'id' | 'createdById'>[]>;
+  findMuscleGroupById(
+    id: string,
+  ): Promise<{ id: string; name: string; displayName: string } | null>;
+  create(input: CreateExerciseInput): Promise<Exercise>;
   /** Alternativas pré-computadas (mesmo target+bodyPart, equipamento diferente). */
   findAlternatives(exerciseId: string): Promise<Exercise[]>;
   /**
@@ -48,5 +71,5 @@ export interface ExerciseRepository {
    * canônica (`equipment`); traduzir o valor enviado quebraria a busca em
    * silêncio. O front mostra o rótulo e manda o valor.
    */
-  listEquipment(): Promise<EquipamentoOpcao[]>;
+  listEquipment(viewerTrainerId?: string | null): Promise<EquipamentoOpcao[]>;
 }

@@ -1,7 +1,20 @@
-import { Controller, Delete, Get, Param, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import { Role } from '@prisma/client';
 import { CurrentUser } from '../../shared/auth/current-user.decorator';
 import { AuthUser } from '../../shared/auth/jwt-payload';
+import { Roles } from '../../shared/auth/roles.decorator';
+import { CreateExerciseDto } from './application/dto/create-exercise.dto';
 import { ListExercisesQuery } from './application/dto/list-exercises.query';
+import { CreateExerciseUseCase } from './application/use-cases/create-exercise.use-case';
 import {
   ListEquipmentUseCase,
   ListExercisesUseCase,
@@ -19,6 +32,7 @@ export class ExercisesController {
   constructor(
     private readonly listExercises: ListExercisesUseCase,
     private readonly listEquipment: ListEquipmentUseCase,
+    private readonly createExercise: CreateExerciseUseCase,
     private readonly getAlternatives: GetAlternativesUseCase,
     private readonly getExercise: GetExerciseUseCase,
     private readonly listFavoriteExercises: ListFavoriteExercisesUseCase,
@@ -26,17 +40,24 @@ export class ExercisesController {
     private readonly removeFavoriteExercise: RemoveFavoriteExerciseUseCase,
   ) {}
 
-  // GET /api/exercises?muscleGroup=&equipment=&search=&page=&pageSize=
+  // GET /api/exercises?muscleGroup=&equipment=&search=&onlyOwn=&page=&pageSize=
   // Resposta: { items, total, page, pageSize, totalPages, hasPrev, hasNext }
   @Get()
-  list(@Query() query: ListExercisesQuery) {
-    return this.listExercises.execute(query);
+  list(@CurrentUser() user: AuthUser, @Query() query: ListExercisesQuery) {
+    return this.listExercises.execute(query, user);
+  }
+
+  // POST /api/exercises { name, muscleGroupId, target, equipment?, instructions? }  (PERSONAL | ADMIN)
+  @Roles(Role.PERSONAL, Role.ADMIN)
+  @Post()
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateExerciseDto) {
+    return this.createExercise.execute(dto, user);
   }
 
   // GET /api/exercises/equipment — precisa vir ANTES de /:id, senão "equipment" cai como id
   @Get('equipment')
-  equipment() {
-    return this.listEquipment.execute();
+  equipment(@CurrentUser() user: AuthUser) {
+    return this.listEquipment.execute(user);
   }
 
   // GET /api/exercises/favorites — favoritos do usuário logado (antes de /:id)
@@ -48,7 +69,7 @@ export class ExercisesController {
   // PUT /api/exercises/:id/favorite — marca com estrela (idempotente)
   @Put(':id/favorite')
   favorite(@CurrentUser() user: AuthUser, @Param('id') exerciseId: string) {
-    return this.addFavoriteExercise.execute(user.userId, exerciseId);
+    return this.addFavoriteExercise.execute(user.userId, exerciseId, user.role);
   }
 
   // DELETE /api/exercises/:id/favorite — tira a estrela (idempotente)
@@ -65,7 +86,7 @@ export class ExercisesController {
 
   // GET /api/exercises/:id
   @Get(':id')
-  detail(@Param('id') id: string) {
-    return this.getExercise.execute(id);
+  detail(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.getExercise.execute(id, user);
   }
 }

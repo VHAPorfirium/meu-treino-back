@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ExercisesController } from './exercises.controller';
 import { EXERCISE_REPOSITORY } from './domain/exercise.repository';
 import { PrismaExerciseRepository } from './infrastructure/prisma-exercise.repository';
+import { CreateExerciseUseCase } from './application/use-cases/create-exercise.use-case';
 import {
   ListEquipmentUseCase,
   ListExercisesUseCase,
@@ -22,6 +23,7 @@ import { PrismaFavoriteExerciseRepository } from './infrastructure/prisma-favori
     { provide: EXERCISE_REPOSITORY, useClass: PrismaExerciseRepository },
     ListExercisesUseCase,
     ListEquipmentUseCase,
+    CreateExerciseUseCase,
     GetAlternativesUseCase,
     GetExerciseUseCase,
     { provide: FAVORITE_EXERCISE_REPOSITORY, useClass: PrismaFavoriteExerciseRepository },

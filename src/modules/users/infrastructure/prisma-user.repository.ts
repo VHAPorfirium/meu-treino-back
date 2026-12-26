@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { User } from '@prisma/client';
+import { LinkStatus, User } from '@prisma/client';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { suggestUsernameFromName } from '../../../shared/security/cpf-and-password';
 import {
@@ -68,11 +68,23 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   create(userData: CreateUserInput): Promise<User> {
-    const username = userData.username ?? suggestUsernameFromName(userData.name);
+    const { linkToTrainerId, ...rest } = userData;
+    const username = rest.username ?? suggestUsernameFromName(rest.name);
     return this.prisma.user.create({
       data: {
-        ...userData,
+        ...rest,
         username,
+        ...(linkToTrainerId
+          ? {
+              traineeLinks: {
+                create: {
+                  trainerId: linkToTrainerId,
+                  status: LinkStatus.ACTIVE,
+                  respondedAt: new Date(),
+                },
+              },
+            }
+          : {}),
       },
     });
   }

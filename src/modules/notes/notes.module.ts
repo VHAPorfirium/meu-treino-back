@@ -5,6 +5,7 @@ import { PrismaNoteRepository } from './infrastructure/prisma-note.repository';
 import { UsersModule } from '../users/users.module';
 import { PushModule } from '../push/push.module';
 import {
+  BroadcastNoteUseCase,
   CreateNoteUseCase,
   ListMyNotesUseCase,
   ListNotesForUserUseCase,
@@ -17,6 +18,7 @@ import {
   providers: [
     { provide: NOTE_REPOSITORY, useClass: PrismaNoteRepository },
     CreateNoteUseCase,
+    BroadcastNoteUseCase,
     ListMyNotesUseCase,
     ListNotesForUserUseCase,
     MarkNoteReadUseCase,

@@ -1,4 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Role } from '@prisma/client';
+import { AuthUser } from '../../../../shared/auth/jwt-payload';
+import { CacheService, TTL } from '../../../../shared/cache/cache.service';
+import { TrainerAccessService } from '../../../links/application/trainer-access.service';
 import {
   EquipamentoOpcao,
   EXERCISE_REPOSITORY,
@@ -8,7 +12,6 @@ import {
 } from '../../domain/exercise.repository';
 import { ListExercisesQuery } from '../dto/list-exercises.query';
 import { DEFAULT_PAGE_SIZE } from '../../infrastructure/prisma-exercise.repository';
-import { CacheService, TTL } from '../../../../shared/cache/cache.service';
 
 // heurística: cuid começa com "c" e tem 25 chars; body_part é texto curto com espaço/minúsculas
 function looksLikeId(value: string): boolean {
@@ -30,10 +33,24 @@ function chaveDaBusca(f: ListExercisesFilter): string {
     `g=${f.muscleGroupId ?? f.muscleGroupName ?? ''}`,
     `e=${(f.equipment ?? '').trim().toLowerCase()}`,
     `s=${(f.search ?? '').trim().toLowerCase()}`,
+    `own=${f.onlyOwn ? '1' : '0'}`,
     `p=${f.page ?? 1}`,
     `n=${f.pageSize ?? DEFAULT_PAGE_SIZE}`,
   ];
-  return `ex:list:v1:${partes.join('&')}`;
+  return `ex:list:v2:${partes.join('&')}`;
+}
+
+async function resolveViewerTrainerId(
+  actor?: AuthUser,
+  trainerAccess?: TrainerAccessService,
+): Promise<string | null> {
+  if (!actor) return null;
+  if (actor.role === Role.PERSONAL) return actor.userId;
+  if (actor.role === Role.TRAINEE && trainerAccess) {
+    const link = await trainerAccess.getActiveLinkForTrainee(actor.userId);
+    return link?.trainerId ?? null;
+  }
+  return null;
 }
 
 @Injectable()
@@ -42,12 +59,20 @@ export class ListExercisesUseCase {
     @Inject(EXERCISE_REPOSITORY)
     private readonly repo: ExerciseRepository,
     private readonly cache: CacheService,
+    @Optional() private readonly trainerAccess?: TrainerAccessService,
   ) {}
 
-  execute(query: ListExercisesQuery): Promise<PaginatedExercises> {
+  async execute(
+    query: ListExercisesQuery,
+    actor?: AuthUser,
+  ): Promise<PaginatedExercises> {
+    const viewerTrainerId = await resolveViewerTrainerId(actor, this.trainerAccess);
+    const onlyOwn = Boolean(query.onlyOwn && actor?.role === Role.PERSONAL);
     const filter: ListExercisesFilter = {
       search: query.search,
       equipment: query.equipment,
+      viewerTrainerId,
+      onlyOwn,
       page: query.page,
       pageSize: query.pageSize,
     };
@@ -57,9 +82,15 @@ export class ListExercisesUseCase {
       else filter.muscleGroupName = query.muscleGroup;
     }
 
-    // GLOBAL de propósito: o catálogo é idêntico para todo mundo — não há dado
-    // de usuário nesta resposta. Rotas por usuário usam `lembrarDoUsuario`.
-    return this.cache.lembrarGlobal(chaveDaBusca(filter), TTL.CATALOGO, () =>
+    const key = chaveDaBusca(filter);
+    // Quando há personal visível (próprio ou vínculo ativo do aluno), o cache é isolado
+    // por `viewerTrainerId` para nunca vazar exercícios próprios entre personais.
+    if (viewerTrainerId) {
+      return this.cache.lembrarDoUsuario(viewerTrainerId, key, TTL.CATALOGO, () =>
+        this.repo.findMany(filter),
+      );
+    }
+    return this.cache.lembrarGlobal(key, TTL.CATALOGO, () =>
       this.repo.findMany(filter),
     );
   }
@@ -72,12 +103,21 @@ export class ListEquipmentUseCase {
     @Inject(EXERCISE_REPOSITORY)
     private readonly repo: ExerciseRepository,
     private readonly cache: CacheService,
+    @Optional() private readonly trainerAccess?: TrainerAccessService,
   ) {}
 
-  execute(): Promise<EquipamentoOpcao[]> {
-    // era um `distinct` varrendo as 1.324 linhas a cada abertura do picker
-    return this.cache.lembrarGlobal('ex:equip:v1', TTL.CATALOGO, () =>
-      this.repo.listEquipment(),
+  async execute(actor?: AuthUser): Promise<EquipamentoOpcao[]> {
+    const viewerTrainerId = await resolveViewerTrainerId(actor, this.trainerAccess);
+    if (viewerTrainerId) {
+      return this.cache.lembrarDoUsuario(
+        viewerTrainerId,
+        'ex:equip:v2',
+        TTL.CATALOGO,
+        () => this.repo.listEquipment(viewerTrainerId),
+      );
+    }
+    return this.cache.lembrarGlobal('ex:equip:v2', TTL.CATALOGO, () =>
+      this.repo.listEquipment(null),
     );
   }
 }
