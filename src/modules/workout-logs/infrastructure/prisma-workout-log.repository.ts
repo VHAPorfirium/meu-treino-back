@@ -16,6 +16,7 @@ import {
 } from '../domain/workout-log.repository';
 import { ExercisePerformanceRecord } from '../domain/exercise-stats-calculator';
 import { TraineeActivity } from '../domain/attention-rules';
+import { OpenSession } from '../domain/forgotten-session-policy';
 
 const DEFAULT_HISTORY_LIMIT = 100;
 const MAX_HISTORY_LIMIT = 200;
@@ -127,6 +128,38 @@ export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
       where: { id },
       data: { completed: true },
     });
+  }
+
+  listOpenSessions(): Promise<OpenSession[]> {
+    return this.prisma.workoutLog.findMany({
+      where: { completed: false },
+      orderBy: { date: 'asc' },
+      select: {
+        id: true,
+        userId: true,
+        workoutId: true,
+        date: true,
+        dayKey: true,
+        exerciseLogs: { select: { status: true, setsCompleted: true } },
+      },
+    });
+  }
+
+  async discardUnmarkedSession(id: string): Promise<boolean> {
+    // Mesma regra de `hasMarkedExercise`, repetida no DELETE para que uma marcação
+    // que chegue entre a leitura e a exclusão nunca seja perdida.
+    const { count } = await this.prisma.workoutLog.deleteMany({
+      where: {
+        id,
+        completed: false,
+        exerciseLogs: {
+          none: {
+            OR: [{ status: { not: ExerciseStatus.IN_PROGRESS } }, { setsCompleted: { gt: 0 } }],
+          },
+        },
+      },
+    });
+    return count > 0;
   }
 
   historyByUser(

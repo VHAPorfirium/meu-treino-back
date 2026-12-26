@@ -1,6 +1,7 @@
 import { ExerciseMode, ExerciseStatus, Prisma, WorkoutLog } from '@prisma/client';
 import { ExercisePerformanceRecord } from './exercise-stats-calculator';
 import { TraineeActivity } from './attention-rules';
+import { OpenSession } from './forgotten-session-policy';
 
 export const WORKOUT_LOG_REPOSITORY = Symbol('WORKOUT_LOG_REPOSITORY');
 
@@ -73,6 +74,15 @@ export interface WorkoutLogRepository {
   ): Promise<void>;
 
   complete(id: string): Promise<WorkoutLog>;
+
+  /** Sessões ainda não finalizadas, de todos os alunos, da mais antiga para a mais nova. */
+  listOpenSessions(): Promise<OpenSession[]>;
+
+  /**
+   * Apaga a sessão somente se ela continuar aberta e sem nenhum exercício marcado.
+   * Retorna `false` quando o aluno marcou ou finalizou nesse meio-tempo.
+   */
+  discardUnmarkedSession(id: string): Promise<boolean>;
 
   history(opts?: { limit?: number; offset?: number; userIds?: string[] }): Promise<any[]>;
 
