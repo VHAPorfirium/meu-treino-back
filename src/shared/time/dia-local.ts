@@ -51,6 +51,12 @@ export function somarDias(chave: string, dias: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Dia da semana (0 = domingo) de uma chave 'YYYY-MM-DD'. */
+export function diaDaSemanaDaChave(chave: string): number {
+  const [ano, mes, dia] = chave.split('-').map(Number);
+  return new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay();
+}
+
 /** Segunda-feira ('YYYY-MM-DD') da semana local à qual `chave` pertence. */
 export function inicioDaSemanaLocal(chave: string): string {
   const [ano, mes, dia] = chave.split('-').map(Number);
