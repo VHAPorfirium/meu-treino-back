@@ -55,7 +55,7 @@ export class AuthController {
     private readonly security: SecurityLogger,
   ) {}
 
-  // POST /api/auth/login { identifier, password, role? } — login O(1) por CPF (ou apelido legado sem CPF)
+  // POST /api/auth/login { identifier, password, role? } — login O(1) por CPF ou apelido
   // Rate limit estrito: 10 tentativas/min por IP (além do lockout de brute-force)
   @Public()
   @Throttle({ default: { ttl: 60_000, limit: 10 } })

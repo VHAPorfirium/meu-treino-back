@@ -180,8 +180,8 @@ export class LoginUseCase {
 
     try {
       // 2) Busca O(1) por blind index HMAC-SHA256 do CPF (pode retornar 1..2 contas
-      //    quando a mesma pessoa tem perfil PERSONAL e TRAINEE com o mesmo CPF).
-      //    Fallback legado por `username` é aceito SOMENTE para contas sem `cpfHash`.
+      //    quando a mesma pessoa tem perfil PERSONAL e TRAINEE com o mesmo CPF) ou
+      //    por apelido (`username`) para qualquer perfil, em contas novas ou antigas.
       let candidates: User[] = [];
       if (cpfMode) {
         if (isValidCpf(cpfDigits)) {
@@ -196,7 +196,7 @@ export class LoginUseCase {
         const normalizedUsername = normalizeUsername(rawIdentifier);
         if (normalizedUsername) {
           const candidate = await this.users.findByUsername(normalizedUsername);
-          if (candidate && candidate.cpfHash === null) {
+          if (candidate && (!dto.role || candidate.role === dto.role)) {
             candidates = [candidate];
           }
         }
