@@ -102,7 +102,12 @@ export interface WorkoutLogRepository {
   findAssignedWorkout(
     userId: string,
     workoutId: string,
-  ): Promise<{ id: string; active: boolean; programId?: string | null } | null>;
+  ): Promise<{
+    id: string;
+    active: boolean;
+    programId?: string | null;
+    exerciseCount?: number;
+  } | null>;
 
   /** Retorna o ID da participação ACTIVE do aluno no programa do treino (quando houver). */
   findActiveProgramAssignmentId?(

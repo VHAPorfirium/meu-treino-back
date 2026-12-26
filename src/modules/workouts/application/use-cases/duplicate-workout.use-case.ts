@@ -1,4 +1,10 @@
-import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import {
   TrainerAccessService,
   ensureTrainerAccess,
@@ -20,11 +26,20 @@ export class DuplicateWorkoutUseCase {
   ) {}
 
   async execute(id: string, dto: DuplicateWorkoutDto, trainerId?: string) {
-    const src = await this.repo.findById(id);
+    const withExercises = this.repo.findByIdWithExercises
+      ? await this.repo.findByIdWithExercises(id)
+      : null;
+    const src = withExercises ?? (await this.repo.findById(id));
     if (!src) throw new NotFoundException('Treino não encontrado');
     assertWorkoutOwnership(src, trainerId);
 
     const copyAssignees = dto.copyAssignees ?? false;
+    if (copyAssignees && withExercises && withExercises.exercises.length === 0) {
+      throw new BadRequestException(
+        'Adicione pelo menos um exercício antes de aplicar este treino a alunos.',
+      );
+    }
+
     const allowedAssigneeIds =
       copyAssignees && trainerId && ensureTrainerAccess(this.trainerAccess)
         ? await this.trainerAccess.getActiveTraineeIds(trainerId)

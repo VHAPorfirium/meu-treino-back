@@ -69,6 +69,7 @@ describe('Isolamento de ex-alunos (vínculo ENDED) em Treinos', () => {
         name: 'Perna',
         ownerTrainerId: 'personal-1',
         assignments: [],
+        exercises: [{ id: 'we-1' }],
       }),
       setAssignees: jest.fn(),
     } as unknown as jest.Mocked<WorkoutRepository>;

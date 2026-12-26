@@ -164,14 +164,31 @@ export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
     });
   }
 
-  findAssignedWorkout(
+  async findAssignedWorkout(
     userId: string,
     workoutId: string,
-  ): Promise<{ id: string; active: boolean; programId: string | null } | null> {
-    return this.prisma.workout.findFirst({
+  ): Promise<{
+    id: string;
+    active: boolean;
+    programId: string | null;
+    exerciseCount: number;
+  } | null> {
+    const found = await this.prisma.workout.findFirst({
       where: { id: workoutId, assignments: { some: { userId } } },
-      select: { id: true, active: true, programId: true },
+      select: {
+        id: true,
+        active: true,
+        programId: true,
+        _count: { select: { exercises: true } },
+      },
     });
+    if (!found) return null;
+    return {
+      id: found.id,
+      active: found.active,
+      programId: found.programId,
+      exerciseCount: found._count.exercises,
+    };
   }
 
   async findActiveProgramAssignmentId(

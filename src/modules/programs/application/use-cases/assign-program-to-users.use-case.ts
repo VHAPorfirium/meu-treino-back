@@ -45,6 +45,30 @@ export class AssignProgramToUsersUseCase {
     const uniqueUserIds = Array.from(new Set(userIds));
     await this.ensureAllAreTrainees(uniqueUserIds, trainerId);
 
+    if (uniqueUserIds.length > 0) {
+      if (program.workouts.length === 0) {
+        throw new BadRequestException(
+          'Adicione pelo menos um treino com exercícios antes de aplicar este programa a alunos.',
+        );
+      }
+      const emptyBySelect = program.workouts
+        .filter((w) => typeof w._count?.exercises === 'number' && w._count.exercises === 0)
+        .map((w) => w.name);
+      const emptyNames =
+        emptyBySelect.length > 0
+          ? emptyBySelect
+          : this.programRepository.findEmptyWorkoutNames
+            ? await this.programRepository.findEmptyWorkoutNames(
+                program.workouts.map((w) => w.id),
+              )
+            : [];
+      if (emptyNames.length > 0) {
+        throw new BadRequestException(
+          `Não é possível aplicar treino sem exercícios ao aluno (${emptyNames.join(', ')}). Adicione pelo menos um exercício primeiro.`,
+        );
+      }
+    }
+
     const newParticipantIds = await this.programRepository.assignProgramToUsers(
       programId,
       uniqueUserIds,
