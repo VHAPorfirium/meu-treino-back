@@ -12,6 +12,13 @@ import { WorkoutRepository } from '../../domain/workout.repository';
 import { DuplicateWorkoutUseCase } from './duplicate-workout.use-case';
 import { SetAssigneesUseCase } from './set-assignees.use-case';
 import { UpdateWorkoutUseCase } from './update-workout.use-case';
+import { RescheduledSessionService } from '../../../workout-reschedules/application/services/rescheduled-session.service';
+
+/** Aluno que não remarcou nada. */
+const withoutReschedule = {
+  findOriginalDayKey: jest.fn().mockResolvedValue(null),
+  cancelWhenDoneOnOriginalDay: jest.fn(),
+} as unknown as RescheduledSessionService;
 
 describe('Demanda 5 — Treino vazio não começa, não envia, não aplica (mas continua editável)', () => {
   const trainerAccess = {
@@ -37,7 +44,7 @@ describe('Demanda 5 — Treino vazio não começa, não envia, não aplica (mas 
         open: jest.fn(),
       } as unknown as jest.Mocked<WorkoutLogRepository>;
 
-      const useCase = new OpenSessionUseCase(repo, makeCache());
+      const useCase = new OpenSessionUseCase(repo, makeCache(), withoutReschedule);
       await expect(useCase.execute('aluna-1', 'w-empty')).rejects.toThrow(
         BadRequestException,
       );
@@ -60,7 +67,7 @@ describe('Demanda 5 — Treino vazio não começa, não envia, não aplica (mas 
         open: jest.fn().mockResolvedValue(opened),
       } as unknown as jest.Mocked<WorkoutLogRepository>;
 
-      const useCase = new OpenSessionUseCase(repo, makeCache());
+      const useCase = new OpenSessionUseCase(repo, makeCache(), withoutReschedule);
       await expect(useCase.execute('aluna-1', 'w-ok')).resolves.toBe(opened);
       expect(repo.open).toHaveBeenCalledTimes(1);
     });

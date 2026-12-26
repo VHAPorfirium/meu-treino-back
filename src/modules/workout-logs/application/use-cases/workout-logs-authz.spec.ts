@@ -14,6 +14,8 @@ import { PatchExerciseLogUseCase } from './patch-exercise-log.use-case';
 import { CompleteSessionUseCase } from './complete-session.use-case';
 import { GetLastPerformanceUseCase } from './get-last-performance.use-case';
 import { CompleteProgramIfFinishedUseCase } from '../../../programs/application/use-cases/complete-program-if-finished.use-case';
+import { diaLocal } from '../../../../shared/time/dia-local';
+import { RescheduledSessionService } from '../../../workout-reschedules/application/services/rescheduled-session.service';
 
 function mockRepo(): jest.Mocked<WorkoutLogRepository> {
   return {
@@ -34,6 +36,12 @@ function mockRepo(): jest.Mocked<WorkoutLogRepository> {
   } as unknown as jest.Mocked<WorkoutLogRepository>;
 }
 
+/** Aluno que não remarcou nada. */
+const withoutReschedule = {
+  findOriginalDayKey: jest.fn().mockResolvedValue(null),
+  cancelWhenDoneOnOriginalDay: jest.fn(),
+} as unknown as RescheduledSessionService;
+
 describe('WorkoutLogs — autorização e validação', () => {
   describe('OpenSessionUseCase', () => {
     const makeCache = () =>
@@ -42,7 +50,7 @@ describe('WorkoutLogs — autorização e validação', () => {
     it('rejeita (404) quando o treino não pertence ao usuário ou não existe', async () => {
       const repo = mockRepo();
       repo.findAssignedWorkout.mockResolvedValue(null);
-      const useCase = new OpenSessionUseCase(repo, makeCache());
+      const useCase = new OpenSessionUseCase(repo, makeCache(), withoutReschedule);
 
       await expect(useCase.execute('aluna-1', 'treino-alheio')).rejects.toThrow(NotFoundException);
       expect(repo.open).not.toHaveBeenCalled();
@@ -52,7 +60,7 @@ describe('WorkoutLogs — autorização e validação', () => {
       const repo = mockRepo();
       repo.findAssignedWorkout.mockResolvedValue({ id: 'w1', active: false });
       repo.findSessionOfDay.mockResolvedValue(null);
-      const useCase = new OpenSessionUseCase(repo, makeCache());
+      const useCase = new OpenSessionUseCase(repo, makeCache(), withoutReschedule);
 
       await expect(useCase.execute('aluna-1', 'w1')).rejects.toThrow(BadRequestException);
       expect(repo.open).not.toHaveBeenCalled();
@@ -65,7 +73,7 @@ describe('WorkoutLogs — autorização e validação', () => {
         id: 'log-1',
         completed: true,
       } as never);
-      const useCase = new OpenSessionUseCase(repo, makeCache());
+      const useCase = new OpenSessionUseCase(repo, makeCache(), withoutReschedule);
 
       await expect(useCase.execute('aluna-1', 'w1')).rejects.toThrow(ConflictException);
     });
@@ -77,11 +85,36 @@ describe('WorkoutLogs — autorização e validação', () => {
       repo.findAssignedWorkout.mockResolvedValue({ id: 'w1', active: true });
       repo.findSessionOfDay.mockResolvedValue(null);
       repo.open.mockResolvedValue(created);
-      const useCase = new OpenSessionUseCase(repo, cache);
+      const useCase = new OpenSessionUseCase(repo, cache, withoutReschedule);
 
       await expect(useCase.execute('aluna-1', 'w1')).resolves.toBe(created);
       expect(cache.invalidarUsuario).toHaveBeenCalledWith('aluna-1');
       expect(cache.invalidarUsuario).toHaveBeenCalledWith('all');
+    });
+
+    it('grava de que dia o treino foi remarcado, sem mudar o dia real da sessão', async () => {
+      const repo = mockRepo();
+      repo.findAssignedWorkout.mockResolvedValue({ id: 'w1', active: true });
+      repo.findSessionOfDay.mockResolvedValue(null);
+      const rescheduledSession = {
+        findOriginalDayKey: jest.fn().mockResolvedValue('2026-12-22'),
+        cancelWhenDoneOnOriginalDay: jest.fn(),
+      };
+      await new OpenSessionUseCase(
+        repo,
+        makeCache(),
+        rescheduledSession as unknown as RescheduledSessionService,
+      ).execute('aluna-1', 'w1');
+
+      expect(repo.open).toHaveBeenCalledWith('aluna-1', 'w1', diaLocal(), {
+        programAssignmentId: null,
+        rescheduledFromDayKey: '2026-12-22',
+      });
+      expect(rescheduledSession.cancelWhenDoneOnOriginalDay).toHaveBeenCalledWith(
+        'aluna-1',
+        'w1',
+        diaLocal(),
+      );
     });
 
     it('recupera corrida concorrente P2002 devolvendo a sessão já criada', async () => {
@@ -90,7 +123,7 @@ describe('WorkoutLogs — autorização e validação', () => {
       repo.findAssignedWorkout.mockResolvedValue({ id: 'w1', active: true });
       repo.findSessionOfDay.mockResolvedValueOnce(null).mockResolvedValueOnce(created);
       repo.open.mockRejectedValue({ code: 'P2002' });
-      const useCase = new OpenSessionUseCase(repo, makeCache());
+      const useCase = new OpenSessionUseCase(repo, makeCache(), withoutReschedule);
 
       await expect(useCase.execute('aluna-1', 'w1')).resolves.toBe(created);
     });

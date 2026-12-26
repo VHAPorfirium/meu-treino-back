@@ -11,6 +11,7 @@ import {
 } from '../../domain/workout-log.repository';
 import { CacheService } from '../../../../shared/cache/cache.service';
 import { diaLocal } from '../../../../shared/time/dia-local';
+import { RescheduledSessionService } from '../../../workout-reschedules/application/services/rescheduled-session.service';
 import { invalidarProgresso } from './invalida-progresso';
 
 @Injectable()
@@ -19,6 +20,7 @@ export class OpenSessionUseCase {
     @Inject(WORKOUT_LOG_REPOSITORY)
     private readonly repo: WorkoutLogRepository,
     private readonly cache: CacheService,
+    private readonly rescheduledSession: RescheduledSessionService,
   ) {}
 
   /**
@@ -63,8 +65,18 @@ export class OpenSessionUseCase {
         ? await this.repo.findActiveProgramAssignmentId(userId, assigned.programId)
         : null;
 
+    const rescheduledFromDayKey = await this.rescheduledSession.findOriginalDayKey(
+      userId,
+      workoutId,
+      dayKey,
+    );
+
     try {
-      const opened = await this.repo.open(userId, workoutId, dayKey, programAssignmentId);
+      const opened = await this.repo.open(userId, workoutId, dayKey, {
+        programAssignmentId,
+        rescheduledFromDayKey,
+      });
+      await this.rescheduledSession.cancelWhenDoneOnOriginalDay(userId, workoutId, dayKey);
       await invalidarProgresso(this.cache, userId);
       return opened;
     } catch (err) {
