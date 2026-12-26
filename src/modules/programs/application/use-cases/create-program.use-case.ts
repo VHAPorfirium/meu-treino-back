@@ -55,6 +55,23 @@ export class CreateProgramUseCase {
     }
     await this.assignProgramToUsers.ensureAllAreTrainees(uniqueUserIds, trainerId);
 
+    if (uniqueUserIds.length > 0) {
+      if (uniqueWorkoutIds.length === 0) {
+        throw new BadRequestException(
+          'Adicione pelo menos um treino com exercícios antes de aplicar o programa a alunos.',
+        );
+      }
+      if (this.programRepository.findEmptyWorkoutNames) {
+        const emptyNames =
+          await this.programRepository.findEmptyWorkoutNames(uniqueWorkoutIds);
+        if (emptyNames.length > 0) {
+          throw new BadRequestException(
+            `Não é possível aplicar treino sem exercícios ao aluno (${emptyNames.join(', ')}). Adicione pelo menos um exercício primeiro.`,
+          );
+        }
+      }
+    }
+
     const createdProgram = await this.programRepository.createProgram({
       name: createProgramDto.name.trim(),
       description: createProgramDto.description?.trim() || null,

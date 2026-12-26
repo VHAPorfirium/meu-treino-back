@@ -79,3 +79,67 @@ describe('limpeza', () => {
     expect(b).toBe(a);
   });
 });
+
+describe('curadoria do catálogo (Demanda 3)', () => {
+  it('desambigua variantes de abdominal em vez de repetir "Abdominal"', () => {
+    const parcial = traduzNome('3/4 sit-up').pt;
+    const curto = traduzNome('curl-up').pt;
+    const completo = traduzNome('sit-up v. 2').pt;
+    expect(parcial).toBe('Abdominal parcial (3/4)');
+    expect(curto).toBe('Abdominal curto');
+    expect(completo).toBe('Abdominal completo');
+    expect(new Set([parcial, curto, completo]).size).toBe(3);
+  });
+
+  it('traduz press de ombro como Desenvolvimento, nunca como Supino', () => {
+    expect(
+      traduzNome('barbell seated overhead press', { bodyPart: 'shoulders' }).pt,
+    ).toBe('Desenvolvimento sentado com barra');
+    expect(
+      traduzNome('smith behind neck press', { bodyPart: 'shoulders' }).pt,
+    ).toBe('Desenvolvimento por trás no Smith');
+    expect(
+      traduzNome('dumbbell seated alternate press', { bodyPart: 'shoulders' }).pt,
+    ).toBe('Desenvolvimento sentado alternado com halteres');
+  });
+
+  it('evita erros literais antigos (roda abdominal, hammer grip, leg press 45°)', () => {
+    expect(traduzNome('wheel rollerout').pt).toBe('Roda abdominal');
+    expect(traduzNome('standing wheel rollerout').pt).toBe('Roda abdominal em pé');
+    expect(traduzNome('sled 45в° leg wide press', { bodyPart: 'upper legs' }).pt).toBe(
+      'Leg press pés afastados',
+    );
+    expect(
+      traduzNome('cable rope hammer preacher curl', {
+        bodyPart: 'upper arms',
+        equipment: 'cable',
+      }).pt,
+    ).not.toContain('Hammer');
+  });
+
+  it('gera SQL versionado, idempotente e reversível preservando grupo muscular e equipamento', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const {
+      loadCatalogCuration,
+      buildCurationMigrationSql,
+      buildCurationRollbackSql,
+    } = require('../curar-catalogo');
+
+    const spec = loadCatalogCuration();
+    expect(spec.duplicados.length).toBeGreaterThanOrEqual(40);
+    expect(Object.keys(spec.correcoesNomes).length).toBeGreaterThanOrEqual(80);
+
+    const upSql = buildCurationMigrationSql(spec) as string;
+    const downSql = buildCurationRollbackSql(spec) as string;
+
+    expect(upSql).toContain('ADD COLUMN IF NOT EXISTS "archivedAt"');
+    expect(upSql).toContain('WHERE "createdById" IS NULL');
+    expect(upSql).not.toContain('"muscleGroupId" =');
+    expect(upSql).not.toContain('"equipment" =');
+    expect(downSql).toContain('SET "archivedAt" = NULL');
+    for (const dup of spec.duplicados) {
+      expect(upSql).toContain(`'${dup.externalId}'`);
+      expect(downSql).toContain(`'${dup.externalId}'`);
+    }
+  });
+});

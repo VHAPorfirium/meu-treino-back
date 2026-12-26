@@ -3,8 +3,8 @@ import { IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-valid
 
 export class LoginDto {
   /**
-   * CPF (com ou sem máscara: `000.000.000-00` / `00000000000`) ou apelido legado
-   * (`username`) temporário exclusivamente para contas da v1.0 ainda sem CPF cadastrado.
+   * CPF (com ou sem máscara: `000.000.000-00` / `00000000000`) ou apelido
+   * (`username`, com ou sem `@`) para qualquer perfil, em contas novas ou antigas.
    */
   @IsString()
   @IsNotEmpty({ message: 'Informe seu CPF ou apelido de acesso' })

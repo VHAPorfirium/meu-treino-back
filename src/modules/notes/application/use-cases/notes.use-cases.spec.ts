@@ -1,10 +1,11 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { PushService } from '../../../push/application/push.service';
 import { TrainerAccessService } from '../../../links/application/trainer-access.service';
 import { UserRepository } from '../../../users/domain/user.repository';
 import { NoteRepository } from '../../domain/note.repository';
 import {
+  BroadcastNoteUseCase,
   CreateNoteUseCase,
   ListMyNotesUseCase,
   ListNotesForUserUseCase,
@@ -62,5 +63,63 @@ describe('Notes — isolamento de privacidade por vínculo Personal ↔ Aluno', 
     expect(res.unread).toBe(1);
     expect(res.items[0].isCurrentTrainer).toBe(true);
     expect(res.items[1].isCurrentTrainer).toBe(false);
+  });
+
+  it('envia recado em massa para todos os alunos vinculados com trainerLinkId individual e bloqueia aluno de outro personal', async () => {
+    const notes = {
+      create: jest.fn().mockResolvedValue({ id: 'n-ok' }),
+    } as unknown as jest.Mocked<NoteRepository>;
+    const push = {
+      notifyUsers: jest.fn().mockResolvedValue(undefined),
+    } as unknown as jest.Mocked<PushService>;
+    const trainerAccess = {
+      getActiveLinks: jest.fn().mockResolvedValue([
+        { id: 'link-1', traineeId: 'aluno-1' },
+        { id: 'link-2', traineeId: 'aluno-2' },
+      ]),
+    } as unknown as jest.Mocked<TrainerAccessService>;
+
+    const broadcast = new BroadcastNoteUseCase(notes, push, trainerAccess);
+
+    // Envio para toda a carteira ativa
+    const allRes = await broadcast.execute('personal-a', {
+      text: '  Academia fecha sábado às 14h  ',
+    });
+    expect(allRes).toEqual({
+      sentCount: 2,
+      recipientIds: ['aluno-1', 'aluno-2'],
+    });
+    expect(notes.create).toHaveBeenCalledWith({
+      fromId: 'personal-a',
+      toId: 'aluno-1',
+      text: 'Academia fecha sábado às 14h',
+      trainerLinkId: 'link-1',
+    });
+    expect(notes.create).toHaveBeenCalledWith({
+      fromId: 'personal-a',
+      toId: 'aluno-2',
+      text: 'Academia fecha sábado às 14h',
+      trainerLinkId: 'link-2',
+    });
+    expect(push.notifyUsers).toHaveBeenCalledWith(
+      ['aluno-1', 'aluno-2'],
+      expect.objectContaining({ url: '/treino/recados' }),
+    );
+
+    // Tentativa de incluir aluno de outro personal -> rejeita tudo sem criar notas
+    notes.create.mockClear();
+    await expect(
+      broadcast.execute('personal-a', {
+        text: 'Oi',
+        toIds: ['aluno-1', 'aluno-de-outro-personal'],
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(notes.create).not.toHaveBeenCalled();
+
+    // Personal sem alunos vinculados -> BadRequest
+    trainerAccess.getActiveLinks.mockResolvedValueOnce([]);
+    await expect(
+      broadcast.execute('personal-sem-alunos', { text: 'Aviso' }),
+    ).rejects.toThrow(BadRequestException);
   });
 });

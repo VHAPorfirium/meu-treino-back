@@ -155,4 +155,106 @@ describe('ProgressSummaryUseCase — fuso local (dayKey)', () => {
       ]),
     );
   });
+
+  it('exercício IN_PROGRESS (1/3 séries) não conta como DONE na aderência nem como dia cheio no heatmap', async () => {
+    const prisma = {
+      workoutLog: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'log-parcial',
+            dayKey: '2026-09-14',
+            date: new Date('2026-09-14T15:00:00Z'),
+            completed: true,
+            workout: { _count: { exercises: 2 } },
+            exerciseLogs: [
+              {
+                status: ExerciseStatus.IN_PROGRESS,
+                loadUsed: 40,
+                setsCompleted: 1,
+                totalSeconds: null,
+                note: null,
+                actualExercise: null,
+                workoutExercise: {
+                  exercise: { id: 'e1', name: 'bench press', namePt: 'Supino reto' },
+                },
+              },
+            ],
+          },
+        ]),
+      },
+    } as unknown as PrismaService;
+
+    const useCase = new ProgressSummaryUseCase(prisma, {} as CacheService);
+    const summary = await useCase.calcular('aluna-1', new Date('2026-09-14T18:00:00Z'));
+
+    expect(summary.adherence.completedExercises).toBe(0);
+    expect(summary.adherence.totalExercises).toBe(2);
+    expect(summary.adherence.pct).toBe(0);
+    expect(summary.cargaTotal.current).toBe(40); // apenas 1 série registrada, não 3
+    expect(summary.heatmap.find((d) => d.date === '2026-09-14')?.level).toBe(2);
+  });
+
+  it('calcula treinos concluídos na semana, alunos ativos na semana e treinos de hoje na carteira', async () => {
+    const prisma = {
+      workoutLog: {
+        findMany: jest.fn().mockResolvedValue([
+          // Domingo da semana anterior (2026-09-13) — não entra na semana iniciada em 2026-09-14
+          {
+            id: 'log-prev-week',
+            userId: 'aluna-1',
+            dayKey: '2026-09-13',
+            date: new Date('2026-09-13T15:00:00Z'),
+            completed: true,
+            exerciseLogs: [],
+          },
+          // Segunda (2026-09-14) — aluna-1 concluído
+          {
+            id: 'log-mon-1',
+            userId: 'aluna-1',
+            dayKey: '2026-09-14',
+            date: new Date('2026-09-14T15:00:00Z'),
+            completed: true,
+            exerciseLogs: [],
+          },
+          // Quarta (2026-09-16, "hoje") — aluna-1 concluído (mesma aluna, 2º treino na semana)
+          {
+            id: 'log-wed-1',
+            userId: 'aluna-1',
+            dayKey: '2026-09-16',
+            date: new Date('2026-09-16T15:00:00Z'),
+            completed: true,
+            exerciseLogs: [],
+          },
+          // Quarta (2026-09-16, "hoje") — aluna-2 concluído
+          {
+            id: 'log-wed-2',
+            userId: 'aluna-2',
+            dayKey: '2026-09-16',
+            date: new Date('2026-09-16T16:00:00Z'),
+            completed: true,
+            exerciseLogs: [],
+          },
+          // Quarta (2026-09-16) — aluna-3 em aberto (completed: false) não entra como concluído
+          {
+            id: 'log-wed-open',
+            userId: 'aluna-3',
+            dayKey: '2026-09-16',
+            date: new Date('2026-09-16T17:00:00Z'),
+            completed: false,
+            exerciseLogs: [],
+          },
+        ]),
+      },
+    } as unknown as PrismaService;
+
+    const useCase = new ProgressSummaryUseCase(prisma, {} as CacheService);
+    const now = new Date('2026-09-16T18:00:00Z'); // quarta-feira 15h BRT
+    const summary = await useCase.calcular(undefined, now, ['aluna-1', 'aluna-2', 'aluna-3']);
+
+    expect(summary.thisWeek).toEqual({
+      completedSessions: 3,
+      activeTrainees: 2,
+      todaySessions: 2,
+    });
+  });
 });

@@ -33,9 +33,10 @@ import { toUserSummary, UserSummary } from './list-users.use-case';
  *
  * Regras de RBAC e CPF:
  *  - `RECEPTION` só pode cadastrar `TRAINEE` (nasce sem personal).
+ *  - `PERSONAL` só pode cadastrar `TRAINEE` (já nasce com vínculo `ACTIVE` com o personal criador).
  *  - `ADMIN` pode cadastrar `TRAINEE`, `PERSONAL`, `RECEPTION` e `ADMIN`.
  *  - Permite que uma mesma pessoa possua cadastro `PERSONAL` e `TRAINEE` com o MESMO CPF
- *    (enquanto `ADMIN` exige CPF exclusivo).
+ *    (enquanto `ADMIN` exige CPF exclusivo; apenas `ADMIN` pode associar o segundo perfil).
  */
 @Injectable()
 export class CreateTraineeUseCase {
@@ -66,6 +67,23 @@ export class CreateTraineeUseCase {
       });
       throw new ForbiddenException(
         'A Portaria só pode cadastrar contas de alunos (TRAINEE)',
+      );
+    }
+
+    if (ctx?.actorRole === Role.PERSONAL && targetRole !== Role.TRAINEE) {
+      this.security.event('authz.denied', {
+        ip: ctx.ip,
+        userAgent: ctx.userAgent,
+        requestId: ctx.requestId,
+        userId: ctx.actorUserId,
+        role: ctx.actorRole,
+        method: 'POST',
+        path: '/api/users',
+        statusCode: 403,
+        reason: 'personal_cannot_create_non_trainee',
+      });
+      throw new ForbiddenException(
+        'O personal só pode cadastrar contas de alunos (TRAINEE)',
       );
     }
 
@@ -105,6 +123,10 @@ export class CreateTraineeUseCase {
     const userId = `u_${randomBytes(12).toString('hex')}`;
     const cpfEncrypted = this.crypto.encryptCpf(cpfDigits, userId);
     const pinHash = await argon2.hash(dto.password, { type: argon2.argon2id });
+    const linkToTrainerId =
+      ctx?.actorRole === Role.PERSONAL && ctx.actorUserId
+        ? ctx.actorUserId
+        : undefined;
 
     try {
       const createdUser = await this.userRepository.create({
@@ -117,6 +139,7 @@ export class CreateTraineeUseCase {
         pinHash,
         active: true,
         mustChangePassword: true,
+        linkToTrainerId,
       });
 
       this.security.event('auth.account.created', {
@@ -132,7 +155,11 @@ export class CreateTraineeUseCase {
         statusCode: 201,
       });
 
-      return toUserSummary(createdUser, this.crypto);
+      return toUserSummary(
+        createdUser,
+        this.crypto,
+        ctx?.actorRole !== Role.PERSONAL,
+      );
     } catch (err) {
       const prismaErr = err as { code?: string; meta?: { target?: unknown } };
       if (prismaErr?.code === 'P2002') {

@@ -43,6 +43,11 @@ export class SetAssigneesUseCase {
     assertWorkoutOwnership(workout, trainerId);
 
     const wanted = Array.from(new Set(dto.userIds));
+    if (wanted.length > 0 && (workout.exercises?.length ?? 0) === 0) {
+      throw new BadRequestException(
+        'Adicione pelo menos um exercício antes de enviar este treino para um aluno.',
+      );
+    }
     if (wanted.length) {
       const found = await this.users.findRolesByIds(wanted);
       const byId = new Map(found.map((u) => [u.id, u]));

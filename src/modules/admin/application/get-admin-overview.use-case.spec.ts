@@ -27,7 +27,15 @@ function makePrismaMock(opts?: {
       .mockResolvedValueOnce([{ table_name: 'User' }, { table_name: 'AccessLog' }])
       .mockResolvedValueOnce(migs)
       .mockResolvedValueOnce([
-        { today: 5n, last7: 28n, last30: 110n, completed30: 96n },
+        {
+          today: 5n,
+          thisWeek: 21n,
+          completedThisWeek: 18n,
+          activeTraineesThisWeek: 7n,
+          last7: 28n,
+          last30: 110n,
+          completed30: 96n,
+        },
       ])
       .mockResolvedValueOnce([
         { day: todayKey, event: 'auth.login.success', count: 10n },
@@ -116,8 +124,9 @@ describe('GetAdminOverviewUseCase', () => {
       metrics,
     );
 
-    const overview = await useCase.execute(1440);
+    const overview = await useCase.execute(1440, 'platform');
 
+    expect(overview.scope).toBe('platform');
     expect(overview.externalGrafanaUrl).toBe('https://grafana.ritmo.app/d/overview');
     // Migration com rolled_back_at preenchido não marca banco como degraded
     expect(overview.database).toMatchObject({
@@ -143,6 +152,9 @@ describe('GetAdminOverviewUseCase', () => {
     });
     expect(overview.academy.sessions).toEqual({
       today: 5,
+      thisWeek: 21,
+      completedThisWeek: 18,
+      activeTraineesThisWeek: 7,
       last7Days: 28,
       last30Days: 110,
       completedLast30Days: 96,
@@ -164,7 +176,11 @@ describe('GetAdminOverviewUseCase', () => {
     ]);
 
     // Segunda chamada dentro da janela de 15s reaproveita cache global sem reconsultar o banco
-    await useCase.execute(60);
+    // e para escopo academy omite IPs suspeitos e link de Grafana
+    const academyOverview = await useCase.execute(60, 'academy');
+    expect(academyOverview.scope).toBe('academy');
+    expect(academyOverview.security.topSuspiciousIps24h).toEqual([]);
+    expect(academyOverview.externalGrafanaUrl).toBeNull();
     expect(cache.lembrarGlobal).toHaveBeenCalledTimes(2);
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(4);
   });
@@ -198,7 +214,7 @@ describe('GetAdminOverviewUseCase', () => {
       new MetricsService(),
     );
 
-    const overview = await useCase.execute();
+    const overview = await useCase.execute(1440, 'platform');
     expect(overview.externalGrafanaUrl).toBeNull();
   });
 });

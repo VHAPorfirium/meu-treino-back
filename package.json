@@ -20,7 +20,8 @@
     "db:smoke": "ts-node --transpile-only prisma/smoke-check.ts",
     "test": "jest",
     "test:watch": "jest --watch",
-    "seed:traducoes": "ts-node --transpile-only prisma/seed-traducoes.ts"
+    "seed:traducoes": "ts-node --transpile-only prisma/seed-traducoes.ts",
+    "catalog:curate": "ts-node --transpile-only prisma/curar-catalogo.ts"
   },
   "prisma": {
     "seed": "ts-node --transpile-only prisma/seed.ts"

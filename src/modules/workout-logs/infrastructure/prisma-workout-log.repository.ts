@@ -164,14 +164,31 @@ export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
     });
   }
 
-  findAssignedWorkout(
+  async findAssignedWorkout(
     userId: string,
     workoutId: string,
-  ): Promise<{ id: string; active: boolean; programId: string | null } | null> {
-    return this.prisma.workout.findFirst({
+  ): Promise<{
+    id: string;
+    active: boolean;
+    programId: string | null;
+    exerciseCount: number;
+  } | null> {
+    const found = await this.prisma.workout.findFirst({
       where: { id: workoutId, assignments: { some: { userId } } },
-      select: { id: true, active: true, programId: true },
+      select: {
+        id: true,
+        active: true,
+        programId: true,
+        _count: { select: { exercises: true } },
+      },
     });
+    if (!found) return null;
+    return {
+      id: found.id,
+      active: found.active,
+      programId: found.programId,
+      exerciseCount: found._count.exercises,
+    };
   }
 
   async findActiveProgramAssignmentId(
@@ -194,6 +211,42 @@ export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
       select: { id: true },
     });
     return Boolean(found);
+  }
+
+  findWorkoutExercise(workoutId: string, workoutExerciseId: string) {
+    return this.prisma.workoutExercise.findFirst({
+      where: { id: workoutExerciseId, workoutId },
+      select: { id: true, mode: true, sets: true },
+    });
+  }
+
+  async findSessionProgressContext(logId: string) {
+    const log = await this.prisma.workoutLog.findUnique({
+      where: { id: logId },
+      select: {
+        workout: {
+          select: {
+            exercises: {
+              select: { id: true, mode: true, sets: true },
+              orderBy: { order: 'asc' },
+            },
+          },
+        },
+        exerciseLogs: {
+          select: {
+            workoutExerciseId: true,
+            status: true,
+            setsCompleted: true,
+            sets: { select: { setNumber: true } },
+          },
+        },
+      },
+    });
+    if (!log) return null;
+    return {
+      prescribed: log.workout.exercises,
+      exerciseLogs: log.exerciseLogs,
+    };
   }
 
   async exerciseExists(exerciseId: string): Promise<boolean> {

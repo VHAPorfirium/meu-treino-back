@@ -13,7 +13,7 @@ export class MuscleGroupsController {
   @Get()
   list() {
     // igual pra todo mundo e só muda em reseed (G1)
-    return this.cache.lembrarGlobal('mg:list:v1', TTL.CATALOGO, () =>
+    return this.cache.lembrarGlobal('mg:list:v2', TTL.CATALOGO, () =>
       this.carregar(),
     );
   }
@@ -21,7 +21,11 @@ export class MuscleGroupsController {
   private async carregar() {
     const groups = await this.prisma.muscleGroup.findMany({
       orderBy: { displayName: 'asc' },
-      include: { _count: { select: { exercises: true } } },
+      include: {
+        _count: {
+          select: { exercises: { where: { createdById: null, archivedAt: null } } },
+        },
+      },
     });
     return groups.map((g) => ({
       id: g.id,

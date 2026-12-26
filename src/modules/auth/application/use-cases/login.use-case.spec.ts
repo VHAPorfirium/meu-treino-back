@@ -39,7 +39,7 @@ function makeUser(overrides: Partial<User> = {}): User {
   };
 }
 
-describe('LoginUseCase — CPF O(1), perfil duplo (PERSONAL+TRAINEE), fallback legado, anti-timing e lockout', () => {
+describe('LoginUseCase — CPF e apelido O(1), perfil duplo (PERSONAL+TRAINEE), anti-timing e lockout', () => {
   const crypto = new CryptoService();
 
   afterEach(() => {
@@ -205,7 +205,7 @@ describe('LoginUseCase — CPF O(1), perfil duplo (PERSONAL+TRAINEE), fallback l
     }
   });
 
-  it('permite fallback por username legado apenas quando cpfHash é null e força troca de PIN fraco', async () => {
+  it('permite login por apelido em conta antiga sem CPF e força troca de PIN fraco', async () => {
     const pinHash = await argon2.hash('1234', { type: argon2.argon2id });
     const legacyUser = makeUser({
       id: 'u-legacy',
@@ -234,27 +234,110 @@ describe('LoginUseCase — CPF O(1), perfil duplo (PERSONAL+TRAINEE), fallback l
     }
   });
 
-  it('bloqueia login por username para contas que já possuem CPF cadastrado', async () => {
+  it('permite login por apelido e por CPF na mesma conta com CPF cadastrado e recusa senha errada nos dois modos', async () => {
     const pinHash = await argon2.hash('SenhaForte@1', { type: argon2.argon2id });
-    const migratedUser = makeUser({
+    const cpfHash = crypto.hashCpf(VALID_CPF_1);
+    const user = makeUser({
+      id: 'u-nova',
+      name: 'Gabriel Silva',
       username: 'gabriel.silva',
-      cpfHash: crypto.hashCpf(VALID_CPF_1),
+      role: Role.TRAINEE,
+      cpfHash,
       pinHash,
     });
 
-    const { useCase } = createDeps({
-      findByUsername: jest.fn().mockResolvedValue(migratedUser),
+    const { useCase, users } = createDeps({
+      findManyByCpfHash: jest.fn().mockImplementation(async (h) => (h === cpfHash ? [user] : [])),
+      findByUsername: jest
+        .fn()
+        .mockImplementation(async (u) => (u === 'gabriel.silva' ? user : null)),
     });
+
+    // Login pelo CPF formatado
+    const byCpf = await useCase.execute(
+      { identifier: '529.982.247-25', password: 'SenhaForte@1' },
+      { ip: '203.0.113.3' },
+    );
+    expect(byCpf.requiresProfileSelection).toBeFalsy();
+    if (!byCpf.requiresProfileSelection) {
+      expect(byCpf.user).toMatchObject({
+        id: 'u-nova',
+        username: 'gabriel.silva',
+        role: Role.TRAINEE,
+      });
+    }
+
+    // Login pelo apelido na mesma conta (inclusive com @ e maiúsculas)
+    const byUsername = await useCase.execute(
+      { identifier: '  @Gabriel.Silva  ', password: 'SenhaForte@1' },
+      { ip: '203.0.113.3' },
+    );
+    expect(users.findByUsername).toHaveBeenCalledWith('gabriel.silva');
+    expect(byUsername.requiresProfileSelection).toBeFalsy();
+    if (!byUsername.requiresProfileSelection) {
+      expect(byUsername.user).toMatchObject({
+        id: 'u-nova',
+        username: 'gabriel.silva',
+        role: Role.TRAINEE,
+      });
+    }
+
+    // Senha errada continua recusada com erro genérico tanto por apelido quanto por CPF
+    await expect(
+      useCase.execute(
+        { identifier: 'gabriel.silva', password: 'SenhaErrada@1' },
+        { ip: '203.0.113.3' },
+      ),
+    ).rejects.toThrow('Credenciais inválidas');
 
     await expect(
       useCase.execute(
-        { identifier: 'gabriel.silva', password: 'SenhaForte@1' },
+        { identifier: VALID_CPF_1, password: 'SenhaErrada@1' },
         { ip: '203.0.113.3' },
       ),
-    ).rejects.toThrow(UnauthorizedException);
+    ).rejects.toThrow('Credenciais inválidas');
   });
 
-  it('executa argon2.verify dummy contra timing attack quando o usuário não existe', async () => {
+  it('aceita login por apelido para qualquer perfil (ADMIN, RECEPTION, PERSONAL e TRAINEE) em contas novas com CPF', async () => {
+    const pinHash = await argon2.hash('SenhaForte@1', { type: argon2.argon2id });
+    const cpfHash = crypto.hashCpf(VALID_CPF_1);
+    const roles: Array<{ role: Role; username: string }> = [
+      { role: Role.ADMIN, username: 'admin.novo' },
+      { role: Role.RECEPTION, username: 'portaria.ana' },
+      { role: Role.PERSONAL, username: 'victor.personal' },
+      { role: Role.TRAINEE, username: 'victor.hugo' },
+    ];
+
+    for (const entry of roles) {
+      const account = makeUser({
+        id: `u-${entry.role.toLowerCase()}`,
+        username: entry.username,
+        role: entry.role,
+        cpfHash,
+        pinHash,
+      });
+      const { useCase } = createDeps({
+        findByUsername: jest
+          .fn()
+          .mockImplementation(async (u) => (u === entry.username ? account : null)),
+      });
+
+      const res = await useCase.execute(
+        { identifier: entry.username, password: 'SenhaForte@1' },
+        { ip: '203.0.113.31' },
+      );
+      expect(res.requiresProfileSelection).toBeFalsy();
+      if (!res.requiresProfileSelection) {
+        expect(res.user).toMatchObject({
+          id: account.id,
+          username: entry.username,
+          role: entry.role,
+        });
+      }
+    }
+  });
+
+  it('executa argon2.verify dummy contra timing attack quando o usuário não existe (CPF ou apelido)', async () => {
     const { useCase } = createDeps();
 
     await expect(
@@ -262,9 +345,16 @@ describe('LoginUseCase — CPF O(1), perfil duplo (PERSONAL+TRAINEE), fallback l
         { identifier: VALID_CPF_1, password: 'QualquerSenha@1' },
         { ip: '203.0.113.4' },
       ),
-    ).rejects.toThrow(UnauthorizedException);
+    ).rejects.toThrow('Credenciais inválidas');
 
-    expect(argon2.verify).toHaveBeenCalledTimes(1);
+    await expect(
+      useCase.execute(
+        { identifier: 'conta.inexistente', password: 'QualquerSenha@1' },
+        { ip: '203.0.113.4' },
+      ),
+    ).rejects.toThrow('Credenciais inválidas');
+
+    expect(argon2.verify).toHaveBeenCalledTimes(2);
   });
 
   it('rejeita conta desativada com mensagem específica apenas quando a senha confere', async () => {

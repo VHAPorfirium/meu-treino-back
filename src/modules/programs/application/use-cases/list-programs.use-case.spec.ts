@@ -17,7 +17,9 @@ describe('ListProgramsUseCase — cálculo de progresso em lote (sem N+1)', () =
         clonedFromId: null,
         createdAt: new Date(),
         updatedAt: new Date(),
-        workouts: [{ id: 'w1', name: 'Treino A', dayOfWeek: 1, active: true }],
+        workouts: [
+          { id: 'w1', name: 'Treino A', dayOfWeek: 1, active: true, _count: { exercises: 3 } },
+        ],
         assignments: [
           {
             id: 'a1',
@@ -68,7 +70,9 @@ describe('ListProgramsUseCase — cálculo de progresso em lote (sem N+1)', () =
         clonedFromId: null,
         createdAt: new Date(),
         updatedAt: new Date(),
-        workouts: [{ id: 'w2', name: 'Treino B', dayOfWeek: 2, active: true }],
+        workouts: [
+          { id: 'w2', name: 'Treino B', dayOfWeek: 2, active: true, _count: { exercises: 3 } },
+        ],
         assignments: [
           {
             id: 'a4',

@@ -24,11 +24,24 @@ const ler = (f: string): Record<string, string> =>
 
 const EQUIPAMENTOS = ler('equipamentos.json');
 const MUSCULOS = ler('musculos.json');
+const CURADORIA = JSON.parse(
+  fs.readFileSync(path.join(dir, 'curadoria-catalogo.json'), 'utf-8'),
+) as {
+  correcoesNomes: Record<string, { name?: string; namePt: string }>;
+};
 
 async function main() {
   const soRelatorio = process.argv.includes('--relatorio');
   const exercicios = await prisma.exercise.findMany({
-    select: { id: true, name: true, equipment: true, target: true },
+    where: { createdById: null },
+    select: {
+      id: true,
+      externalId: true,
+      name: true,
+      bodyPart: true,
+      equipment: true,
+      target: true,
+    },
   });
 
   let comEquip = 0;
@@ -37,10 +50,10 @@ async function main() {
   const semEquip = new Set<string>();
   const semMusculo = new Set<string>();
   const faltantes = new Map<string, number>();
-  const atualizacoes: { id: string; data: Record<string, string> }[] = [];
+  const atualizacoes: { id: string; data: Record<string, string | null> }[] = [];
 
   for (const ex of exercicios) {
-    const data: Record<string, string> = {};
+    const data: Record<string, string | null> = {};
 
     const eq = ex.equipment?.toLowerCase().trim();
     if (eq) {
@@ -58,12 +71,22 @@ async function main() {
       } else semMusculo.add(alvo);
     }
 
-    const { pt, faltando } = traduzNome(ex.name);
-    if (pt) {
-      data.namePt = pt;
+    const curado = CURADORIA.correcoesNomes[ex.externalId];
+    if (curado) {
+      if (curado.name) data.name = curado.name;
+      data.namePt = curado.namePt;
       comNome++;
     } else {
-      for (const w of faltando) faltantes.set(w, (faltantes.get(w) ?? 0) + 1);
+      const { pt, faltando } = traduzNome(ex.name, {
+        bodyPart: ex.bodyPart,
+        equipment: ex.equipment,
+      });
+      if (pt) {
+        data.namePt = pt;
+        comNome++;
+      } else {
+        for (const w of faltando) faltantes.set(w, (faltantes.get(w) ?? 0) + 1);
+      }
     }
 
     if (Object.keys(data).length) atualizacoes.push({ id: ex.id, data });

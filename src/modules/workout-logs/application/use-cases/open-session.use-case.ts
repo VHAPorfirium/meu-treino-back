@@ -52,6 +52,12 @@ export class OpenSessionUseCase {
       throw new BadRequestException('Este treino está inativo');
     }
 
+    if (typeof assigned.exerciseCount === 'number' && assigned.exerciseCount === 0) {
+      throw new BadRequestException(
+        'Este treino não tem exercícios. Adicione pelo menos um exercício antes de começar.',
+      );
+    }
+
     const programAssignmentId =
       assigned.programId && this.repo.findActiveProgramAssignmentId
         ? await this.repo.findActiveProgramAssignmentId(userId, assigned.programId)

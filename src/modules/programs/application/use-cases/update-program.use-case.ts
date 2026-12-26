@@ -5,6 +5,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { ProgramStatus } from '@prisma/client';
 import {
   TrainerAccessService,
   ensureTrainerAccess,
@@ -50,6 +51,19 @@ export class UpdateProgramUseCase {
         throw new BadRequestException(
           'Treinos não encontrados: ' + missingIds.join(', '),
         );
+      }
+
+      const hasActiveParticipants = (existingProgram.assignments ?? []).some(
+        (assignment) => assignment.status === ProgramStatus.ACTIVE,
+      );
+      if (hasActiveParticipants && this.programRepository.findEmptyWorkoutNames) {
+        const emptyNames =
+          await this.programRepository.findEmptyWorkoutNames(uniqueWorkoutIds);
+        if (emptyNames.length > 0) {
+          throw new BadRequestException(
+            `Adicione pelo menos um exercício antes de aplicar este treino aos alunos do programa (${emptyNames.join(', ')}).`,
+          );
+        }
       }
     }
 

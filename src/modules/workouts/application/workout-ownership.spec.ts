@@ -66,7 +66,15 @@ describe('Isolamento multi-tenant de treinos e programas + continuidade de desaf
         createdAt: new Date(),
         updatedAt: new Date(),
         // Treino novo clonado com ID diferente do treino antigo!
-        workouts: [{ id: 'w-b-clone', name: 'Treino A', dayOfWeek: 1, active: true }],
+        workouts: [
+          {
+            id: 'w-b-clone',
+            name: 'Treino A',
+            dayOfWeek: 1,
+            active: true,
+            _count: { exercises: 3 },
+          },
+        ],
       },
     };
 

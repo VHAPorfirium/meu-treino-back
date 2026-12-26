@@ -29,7 +29,15 @@ function buildAssignment(overrides: {
       clonedFromId: null,
       createdAt: new Date(),
       updatedAt: new Date(),
-      workouts: [{ id: 'treino-perna', name: 'Perna', dayOfWeek: null, active: true }],
+      workouts: [
+        {
+          id: 'treino-perna',
+          name: 'Perna',
+          dayOfWeek: null,
+          active: true,
+          _count: { exercises: 3 },
+        },
+      ],
     },
   };
 }

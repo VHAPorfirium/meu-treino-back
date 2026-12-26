@@ -42,6 +42,7 @@ describe('JwtStrategy + UserStatusCacheService', () => {
       name: 'Gabriel Silva',
       username: 'gabriel.silva',
       mustChangePassword: false,
+      isPlatformAdmin: false,
     });
     expect(second).toEqual(first);
     expect(findUnique).toHaveBeenCalledTimes(1);

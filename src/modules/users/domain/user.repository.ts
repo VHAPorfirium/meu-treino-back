@@ -12,6 +12,8 @@ export interface CreateUserInput {
   pinHash: string;
   active?: boolean;
   mustChangePassword?: boolean;
+  /** Quando preenchido (criação direta por PERSONAL), cria o vínculo ACTIVE na mesma transação. */
+  linkToTrainerId?: string;
 }
 
 export interface UpdateUserInput {

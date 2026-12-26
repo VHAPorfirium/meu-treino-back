@@ -58,11 +58,17 @@ export class TrainerAccessService {
     }
   }
 
-  async getActiveTraineeIds(trainerId: string): Promise<string[]> {
-    const links = await this.prisma.trainerTraineeLink.findMany({
+  async getActiveLinks(
+    trainerId: string,
+  ): Promise<Array<{ id: string; traineeId: string }>> {
+    return this.prisma.trainerTraineeLink.findMany({
       where: { trainerId, status: LinkStatus.ACTIVE },
-      select: { traineeId: true },
+      select: { id: true, traineeId: true },
     });
+  }
+
+  async getActiveTraineeIds(trainerId: string): Promise<string[]> {
+    const links = await this.getActiveLinks(trainerId);
     return links.map((l) => l.traineeId);
   }
 

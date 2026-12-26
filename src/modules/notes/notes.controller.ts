@@ -1,10 +1,13 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Role } from '@prisma/client';
 import { Roles } from '../../shared/auth/roles.decorator';
 import { CurrentUser } from '../../shared/auth/current-user.decorator';
 import { AuthUser } from '../../shared/auth/jwt-payload';
 import { CreateNoteDto } from './application/dto/create-note.dto';
+import { CreateBroadcastNoteDto } from './application/dto/create-broadcast-note.dto';
 import {
+  BroadcastNoteUseCase,
   CreateNoteUseCase,
   ListMyNotesUseCase,
   ListNotesForUserUseCase,
@@ -15,6 +18,7 @@ import {
 export class NotesController {
   constructor(
     private readonly createNote: CreateNoteUseCase,
+    private readonly broadcastNote: BroadcastNoteUseCase,
     private readonly listMine: ListMyNotesUseCase,
     private readonly listForUser: ListNotesForUserUseCase,
     private readonly markRead: MarkNoteReadUseCase,
@@ -25,6 +29,14 @@ export class NotesController {
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateNoteDto) {
     return this.createNote.execute(user.userId, dto);
+  }
+
+  // POST /api/notes/broadcast { text, toIds? }  (PERSONAL) — recado em massa para a carteira ativa
+  @Roles(Role.PERSONAL)
+  @Throttle({ default: { ttl: 60_000, limit: 15 } })
+  @Post('broadcast')
+  broadcast(@CurrentUser() user: AuthUser, @Body() dto: CreateBroadcastNoteDto) {
+    return this.broadcastNote.execute(user.userId, dto);
   }
 
   // GET /api/notes/mine  (TRAINEE) — meus recados + não lidos

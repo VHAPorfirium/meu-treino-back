@@ -102,7 +102,12 @@ export interface WorkoutLogRepository {
   findAssignedWorkout(
     userId: string,
     workoutId: string,
-  ): Promise<{ id: string; active: boolean; programId?: string | null } | null>;
+  ): Promise<{
+    id: string;
+    active: boolean;
+    programId?: string | null;
+    exerciseCount?: number;
+  } | null>;
 
   /** Retorna o ID da participação ACTIVE do aluno no programa do treino (quando houver). */
   findActiveProgramAssignmentId?(
@@ -115,6 +120,23 @@ export interface WorkoutLogRepository {
     workoutId: string,
     workoutExerciseId: string,
   ): Promise<boolean>;
+
+  /** Retorna metadados de prescrição (modo e séries) de um exercício do treino. */
+  findWorkoutExercise?(
+    workoutId: string,
+    workoutExerciseId: string,
+  ): Promise<{ id: string; mode: ExerciseMode; sets: number } | null>;
+
+  /** Retorna prescrição + registros da sessão para calcular o resumo real na finalização. */
+  findSessionProgressContext?(logId: string): Promise<{
+    prescribed: { id: string; mode: ExerciseMode; sets: number }[];
+    exerciseLogs: {
+      workoutExerciseId: string;
+      status: ExerciseStatus;
+      setsCompleted: number | null;
+      sets: { setNumber: number }[];
+    }[];
+  } | null>;
 
   /** Confirma se o exercício substituto existe no catálogo. */
   exerciseExists(exerciseId: string): Promise<boolean>;

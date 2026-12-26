@@ -146,6 +146,18 @@ export class PrismaProgramRepository implements ProgramRepository {
     return found.map((w) => w.id);
   }
 
+  async findEmptyWorkoutNames(workoutIds: string[]): Promise<string[]> {
+    if (workoutIds.length === 0) return [];
+    const empty = await this.prisma.workout.findMany({
+      where: {
+        id: { in: workoutIds },
+        exercises: { none: {} },
+      },
+      select: { name: true },
+    });
+    return empty.map((w) => w.name);
+  }
+
   findCurrentAssignmentByUser(userId: string): Promise<AssignmentWithProgram | null> {
     return this.prisma.programAssignment.findFirst({
       where: { userId, status: { in: CURRENT_ASSIGNMENT_STATUSES } },
@@ -349,6 +361,9 @@ export class PrismaProgramRepository implements ProgramRepository {
       select: {
         dayKey: true,
         exerciseLogs: {
+          where: {
+            status: { in: ['DONE', 'REPLACED'] },
+          },
           select: {
             loadUsed: true,
             actualExerciseId: true,

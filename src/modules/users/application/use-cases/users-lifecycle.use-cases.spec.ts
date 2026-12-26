@@ -28,11 +28,13 @@ const ACTOR_CTX = {
 
 function makeInMemoryRepo(
   initial: (Omit<User, 'tokenVersion'> & { tokenVersion?: number })[] = [],
-): UserRepository {
+): UserRepository & { activeLinks: Array<{ trainerId: string; traineeId: string }> } {
   const store = new Map<string, User>(
     initial.map((u) => [u.id, { tokenVersion: 0, ...u }]),
   );
+  const activeLinks: Array<{ trainerId: string; traineeId: string }> = [];
   return {
+    activeLinks,
     async findAll() {
       return Array.from(store.values());
     },
@@ -82,6 +84,9 @@ function makeInMemoryRepo(
         createdAt: new Date(),
       };
       store.set(user.id, user);
+      if (data.linkToTrainerId) {
+        activeLinks.push({ trainerId: data.linkToTrainerId, traineeId: user.id });
+      }
       return user;
     },
     async update(id, data) {
@@ -633,5 +638,90 @@ describe('Users lifecycle use-cases (Fase 1)', () => {
     const afterReset = await repo.findById(dual.id);
     expect(afterReset?.tokenVersion).toBe(1);
     expect(afterReset?.mustChangePassword).toBe(true);
+  });
+
+  it('permite PERSONAL criar aluno direto já vinculado (ACTIVE), bloqueia escalonamento/CPF de outro perfil e isola alunos entre personais', async () => {
+    const repo = makeInMemoryRepo([
+      {
+        id: 'u-adm',
+        name: 'Admin',
+        username: 'admin',
+        cpfHash: crypto.hashCpf(CPF_2),
+        cpfEncrypted: crypto.encryptCpf(CPF_2, 'u-adm'),
+        role: Role.ADMIN,
+        pinHash: 'h',
+        active: true,
+        mustChangePassword: false,
+        createdAt: new Date(),
+      },
+    ]);
+    const security = { event: jest.fn() } as unknown as SecurityLogger;
+    const createUser = new CreateTraineeUseCase(repo, crypto, security);
+
+    const personalACtx = {
+      ...ACTOR_CTX,
+      actorUserId: 'personal-novo-a',
+      actorRole: Role.PERSONAL,
+    };
+    const personalBCtx = {
+      ...ACTOR_CTX,
+      actorUserId: 'personal-novo-b',
+      actorRole: Role.PERSONAL,
+    };
+
+    // Personal A cria aluno direto -> já nasce vinculado ACTIVE e sem vazar cpfMasked
+    const alunoA = await createUser.execute(
+      { name: 'Aluno do A', cpf: CPF_1, password: 'Treino@2026' },
+      personalACtx,
+    );
+    expect(alunoA).toMatchObject({
+      name: 'Aluno do A',
+      role: Role.TRAINEE,
+      cpfMasked: null,
+      mustChangePassword: true,
+    });
+    expect(repo.activeLinks).toEqual([
+      { trainerId: 'personal-novo-a', traineeId: alunoA.id },
+    ]);
+
+    // Personal A NÃO pode criar ADMIN, RECEPTION ou PERSONAL
+    await expect(
+      createUser.execute(
+        { name: 'Hack Admin', cpf: '39053344705', password: 'Treino@2026', role: Role.ADMIN },
+        personalACtx,
+      ),
+    ).rejects.toThrow('O personal só pode cadastrar contas de alunos');
+
+    // Personal A NÃO pode anexar CPF já usado por ADMIN (mensagem genérica sem oráculo)
+    await expect(
+      createUser.execute(
+        { name: 'Probe', cpf: CPF_2, password: 'Treino@2026' },
+        personalACtx,
+      ),
+    ).rejects.toThrow('Este CPF já está associado a outro cadastro');
+
+    // Personal B cria seu próprio aluno -> cada personal só lista sua própria carteira
+    const alunoB = await createUser.execute(
+      { name: 'Aluno do B', cpf: '39053344705', password: 'Treino@2026' },
+      personalBCtx,
+    );
+    const trainerAccess = {
+      getActiveTraineeIds: jest.fn().mockImplementation(async (trainerId: string) =>
+        repo.activeLinks.filter((l) => l.trainerId === trainerId).map((l) => l.traineeId),
+      ),
+    };
+    const listUsers = new ListUsersUseCase(repo, crypto, trainerAccess as never);
+
+    const carteiraA = await listUsers.execute(Role.TRAINEE, undefined, {
+      userId: 'personal-novo-a',
+      role: Role.PERSONAL,
+    });
+    const carteiraB = await listUsers.execute(Role.TRAINEE, undefined, {
+      userId: 'personal-novo-b',
+      role: Role.PERSONAL,
+    });
+
+    expect(carteiraA.map((u) => u.id)).toEqual([alunoA.id]);
+    expect(carteiraB.map((u) => u.id)).toEqual([alunoB.id]);
   });
 });

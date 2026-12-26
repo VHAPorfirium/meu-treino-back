@@ -34,9 +34,10 @@ export function assertCpfRoleAllowed(
     );
   }
 
-  // Portaria (RECEPTION) nunca pode vincular um aluno a um CPF já existente de outro perfil
-  // (mensagem genérica para não revelar se o CPF pertence a um ADMIN, RECEPTION ou PERSONAL).
-  if (actorRole === Role.RECEPTION) {
+  // Portaria (RECEPTION) e Personal (PERSONAL) nunca podem vincular um aluno a um CPF
+  // já existente de outro perfil (mensagem genérica para não revelar se o CPF pertence
+  // a um ADMIN, RECEPTION ou PERSONAL).
+  if (actorRole === Role.RECEPTION || actorRole === Role.PERSONAL) {
     throw new ConflictException(
       'Este CPF já está associado a outro cadastro. Solicite ao administrador para vincular perfis.',
     );

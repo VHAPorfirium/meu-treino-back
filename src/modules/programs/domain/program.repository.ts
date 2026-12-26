@@ -9,6 +9,7 @@ export const PROGRAM_WORKOUT_SELECT = {
   name: true,
   dayOfWeek: true,
   active: true,
+  _count: { select: { exercises: true } },
 } as const;
 
 export type ProgramWithDetails = Prisma.TrainingProgramGetPayload<{
@@ -76,6 +77,9 @@ export interface ProgramRepository {
 
   /** Retorna os IDs existentes (e pertencentes ao personal, se informado) dentre `workoutIds`. */
   findExistingWorkoutIds(workoutIds: string[], ownerTrainerId?: string): Promise<string[]>;
+
+  /** Retorna os nomes dos treinos dentro de `workoutIds` que possuem 0 exercícios. */
+  findEmptyWorkoutNames?(workoutIds: string[]): Promise<string[]>;
 
   /** Participação atual do aluno (ACTIVE ou COMPLETED ainda não arquivada). */
   findCurrentAssignmentByUser(userId: string): Promise<AssignmentWithProgram | null>;

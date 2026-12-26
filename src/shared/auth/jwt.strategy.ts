@@ -4,6 +4,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import type { Request } from 'express';
 import { AuthUser, JwtPayload } from './jwt-payload';
 import { getJwtSecret } from './jwt-secret';
+import { isPlatformAdminUser } from './platform-admin';
 import { UserStatusCacheService } from './user-status-cache.service';
 
 export const AUTH_COOKIE = 'mt_token';
@@ -42,6 +43,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       name: status.name,
       username: status.username,
       mustChangePassword: status.mustChangePassword,
+      isPlatformAdmin: isPlatformAdminUser({
+        role: status.role,
+        username: status.username,
+      }),
     };
   }
 }
