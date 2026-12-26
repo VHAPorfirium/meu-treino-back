@@ -133,6 +133,7 @@ model Exercise {
   bodyPart       String // redundante c/ MuscleGroup, facilita queries
   gifUrl         String?
   thumbnailUrl   String?
+  videoUrl       String? // só em exercício próprio; `thumbnailUrl` guarda a capa do vídeo
   equipment      String?
   equipmentPt    String?
   instructions   String? // pt-BR (traduzido)
@@ -148,6 +149,7 @@ model Exercise {
   alternativesTo   ExerciseAlternative[] @relation("AlternativeExercise")
   workoutExercises WorkoutExercise[]
   actualInLogs     WorkoutExerciseLog[]  @relation("ActualExercise")
+  prescribedInLogs WorkoutExerciseLog[]  @relation("PrescribedExercise")
   favoritedBy      FavoriteExercise[]
 
   createdAt DateTime @default(now())
@@ -271,6 +273,9 @@ model WorkoutExerciseLog {
   status            ExerciseStatus
   actualExerciseId  String? // preenchido quando status = REPLACED
   actualExercise    Exercise?       @relation("ActualExercise", fields: [actualExerciseId], references: [id])
+  // o que estava no treino NESTA sessão, quando o personal trocou o exercício depois dela
+  prescribedExerciseId String?
+  prescribedExercise   Exercise?    @relation("PrescribedExercise", fields: [prescribedExerciseId], references: [id], onDelete: Restrict)
   loadUsed          Float? // agregado: max(peso) das séries quando `sets` existir (compat c/ dashboard)
   setsCompleted     Int? // agregado: count(séries) quando `sets` existir
   totalSeconds      Int? // E10 — agregado: soma dos `durationSeconds` das séries

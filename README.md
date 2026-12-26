@@ -121,8 +121,14 @@ Base: `/api` · Auth: cookie `mt_token` (`HttpOnly; SameSite=Lax`) ou `Authoriza
 | GET | `/health/db` · `/health/cache` | ADMIN |
 | GET | `/exercises?muscleGroup=&search=&equipment=&page=&pageSize=` | ambos |
 | GET | `/exercises/:id/alternatives` | ambos |
+| GET | `/exercises/similar?name=` | PERSONAL · ADMIN (parecidos do catálogo, antes de criar) |
+| POST / PUT | `/exercises` · `/exercises/:id` | PERSONAL (exercício próprio; `photoPath`/`videoPath` vêm do envio) |
+| POST | `/exercises/media/upload-url` | PERSONAL |
+| GET | `/exercises/:id/workouts` | PERSONAL (em quais treinos está) |
+| DELETE | `/exercises/:id` | PERSONAL (409 se estiver em algum treino) |
 | GET | `/muscle-groups` | ambos |
 | GET/POST/PATCH/DELETE | `/workouts` · `/workouts/:id/exercises` | ADMIN |
+| PUT | `/workouts/:id/exercises/:weId/exercise` | PERSONAL (troca o exercício, mantém prescrição e posição) |
 | GET | `/workouts/today?dayOfWeek=` · `/workouts/mine` | TRAINEE |
 | GET | `/workout-reschedules` · `/workout-reschedules/options/:workoutId` | TRAINEE |
 | POST | `/workout-reschedules` `{ workoutId, originalDayKey, scheduledDayKey }` | TRAINEE |
@@ -152,7 +158,9 @@ curl -i -X POST http://localhost:3000/api/auth/login \
 1. Crie um projeto no Supabase.
 2. `DATABASE_URL` = connection string do **pooler** (Transaction, porta 6543) com `?pgbouncer=true`.
 3. `DIRECT_URL` = connection string **direta** (porta 5432) — usada pelas migrations.
-4. (Se `MEDIA_PROVIDER=supabase`) crie um bucket **público** chamado `exercises` e use a `service_role` key.
+4. Crie um bucket **público** chamado `exercises` (ou o nome em `SUPABASE_BUCKET`), com limite de
+   50 MB por arquivo e tipos `image/*` e `video/*`. Ele guarda a foto e o vídeo dos exercícios
+   próprios e, se `MEDIA_PROVIDER=supabase`, a mídia do catálogo. A API usa a `service_role` key.
 
 ### Backend — VPS própria (Docker)
 1. Clone o repositório na VPS:

@@ -27,7 +27,25 @@ export interface CreateExerciseInput {
   instructions: string | null;
   muscleGroupId: string;
   createdById: string | null;
+  gifUrl?: string | null;
+  thumbnailUrl?: string | null;
+  videoUrl?: string | null;
 }
+
+/** O bastante para reconhecer um exercício numa lista, sem as instruções. */
+export type ExerciseSummary = Pick<
+  Exercise,
+  | 'id'
+  | 'name'
+  | 'namePt'
+  | 'target'
+  | 'targetPt'
+  | 'bodyPart'
+  | 'equipment'
+  | 'equipmentPt'
+  | 'gifUrl'
+  | 'thumbnailUrl'
+>;
 
 /**
  * Página de resultados com TODA a informação necessária pra navegar sem perder
@@ -62,6 +80,8 @@ export interface ExerciseRepository {
     id: string,
   ): Promise<{ id: string; name: string; displayName: string } | null>;
   create(input: CreateExerciseInput): Promise<Exercise>;
+  /** O catálogo global inteiro, sem os exercícios próprios de ninguém. */
+  listCatalogSummaries(): Promise<ExerciseSummary[]>;
   /** Alternativas pré-computadas (mesmo target+bodyPart, equipamento diferente). */
   findAlternatives(exerciseId: string): Promise<Exercise[]>;
   /**

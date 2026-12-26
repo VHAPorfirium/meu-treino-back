@@ -13,6 +13,8 @@ import {
   ExerciseRepository,
 } from '../../domain/exercise.repository';
 import { CreateExerciseDto } from '../dto/create-exercise.dto';
+import { ExerciseMediaService } from '../exercise-media.service';
+import { describeOwnExercise } from '../own-exercise-fields';
 
 /**
  * Cria exercício próprio para um `PERSONAL` (isolado via `createdById = actor.userId`)
@@ -24,6 +26,7 @@ export class CreateExerciseUseCase {
     @Inject(EXERCISE_REPOSITORY)
     private readonly repo: ExerciseRepository,
     private readonly cache: CacheService,
+    private readonly media: ExerciseMediaService,
   ) {}
 
   async execute(dto: CreateExerciseDto, actor: AuthUser): Promise<Exercise> {
@@ -38,24 +41,13 @@ export class CreateExerciseUseCase {
       throw new BadRequestException('Grupo muscular não encontrado');
     }
 
-    const name = dto.name.trim();
-    const target = dto.target.trim();
-    const equipment = dto.equipment?.trim() || null;
-    const instructions = dto.instructions?.trim() || null;
     const createdById = actor.role === Role.PERSONAL ? actor.userId : null;
     const externalId = `custom_${randomBytes(10).toString('hex')}`;
 
     const created = await this.repo.create({
       externalId,
-      name,
-      namePt: name,
-      target,
-      targetPt: target,
-      bodyPart: muscleGroup.name,
-      equipment,
-      equipmentPt: equipment,
-      instructions,
-      muscleGroupId: muscleGroup.id,
+      ...describeOwnExercise(dto, muscleGroup),
+      ...this.media.describeMedia(actor.userId, dto),
       createdById,
     });
 

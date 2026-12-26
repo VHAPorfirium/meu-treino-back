@@ -35,4 +35,15 @@ export class CreateExerciseDto {
   @IsString()
   @MaxLength(2000, { message: 'As instruções devem ter no máximo 2000 caracteres' })
   instructions?: string;
+
+  /** Foto já enviada pela URL assinada; num vídeo, é a capa. `null` tira a que existe. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  photoPath?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  videoPath?: string | null;
 }

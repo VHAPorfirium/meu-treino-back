@@ -63,6 +63,8 @@ const COLUNAS_ESPERADAS: [tabela: string, coluna: string][] = [
   ['ProgressPhoto', 'trainerLinkId'],
   ['TrainerNote', 'trainerLinkId'],
   ['WorkoutLog', 'rescheduledFromDayKey'], // remarcar treino de dia
+  ['Exercise', 'videoUrl'], // exercícios próprios
+  ['WorkoutExerciseLog', 'prescribedExerciseId'],
 ];
 
 type Passo = { ok: boolean; code?: string; error?: string };

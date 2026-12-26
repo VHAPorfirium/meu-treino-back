@@ -88,6 +88,17 @@ export class SupabaseStorageService {
     return urls;
   }
 
+  /** Endereço fixo de um arquivo em bucket PÚBLICO. */
+  publicUrl(bucket: string, path: string): string {
+    return this.storage().from(bucket).getPublicUrl(path).data.publicUrl;
+  }
+
+  /** O caminho dentro do bucket, ou `null` se a URL não for dele. */
+  pathFromPublicUrl(bucket: string, url: string): string | null {
+    const [, path] = url.split(`/object/public/${bucket}/`);
+    return path ?? null;
+  }
+
   async remove(bucket: string, paths: string[]) {
     if (!paths.length) return;
     const { error } = await this.storage().from(bucket).remove(paths);

@@ -42,6 +42,7 @@ services:
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:dev@example.com}
       SUPABASE_URL: ${SUPABASE_URL:-}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      SUPABASE_BUCKET: ${SUPABASE_BUCKET:-exercises}
       SUPABASE_PROGRESS_BUCKET: ${SUPABASE_PROGRESS_BUCKET:-progress}
     ports:
       - "3000:3000"

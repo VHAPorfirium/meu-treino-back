@@ -19,6 +19,7 @@ import { AddExerciseDto } from './application/dto/add-exercise.dto';
 import { AddExercisesBatchDto } from './application/dto/add-exercises-batch.dto';
 import { UpdateWorkoutDto } from './application/dto/update-workout.dto';
 import { UpdateWorkoutExerciseDto } from './application/dto/update-workout-exercise.dto';
+import { SwapWorkoutExerciseDto } from './application/dto/swap-workout-exercise.dto';
 import { SetAssigneesDto } from './application/dto/set-assignees.dto';
 import { ReorderExercisesDto } from './application/dto/reorder-exercises.dto';
 import { DuplicateWorkoutDto } from './application/dto/duplicate-workout.dto';
@@ -32,6 +33,7 @@ import { GetWorkoutUseCase } from './application/use-cases/get-workout.use-case'
 import { UpdateWorkoutUseCase } from './application/use-cases/update-workout.use-case';
 import { DeleteWorkoutUseCase } from './application/use-cases/delete-workout.use-case';
 import { UpdateWorkoutExerciseUseCase } from './application/use-cases/update-workout-exercise.use-case';
+import { SwapWorkoutExerciseUseCase } from './application/use-cases/swap-workout-exercise.use-case';
 import { RemoveWorkoutExerciseUseCase } from './application/use-cases/remove-workout-exercise.use-case';
 import { SetAssigneesUseCase } from './application/use-cases/set-assignees.use-case';
 import { ReorderExercisesUseCase } from './application/use-cases/reorder-exercises.use-case';
@@ -51,6 +53,7 @@ export class WorkoutsController {
     private readonly updateWorkout: UpdateWorkoutUseCase,
     private readonly deleteWorkout: DeleteWorkoutUseCase,
     private readonly updateExercise: UpdateWorkoutExerciseUseCase,
+    private readonly swapExercise: SwapWorkoutExerciseUseCase,
     private readonly removeExercise: RemoveWorkoutExerciseUseCase,
     private readonly setAssignees: SetAssigneesUseCase,
     private readonly reorderExercises: ReorderExercisesUseCase,
@@ -193,6 +196,18 @@ export class WorkoutsController {
     @Body() dto: UpdateWorkoutExerciseDto,
   ) {
     return this.updateExercise.execute(id, weId, dto, trainer.userId);
+  }
+
+  // PUT /api/workouts/:id/exercises/:weId/exercise { exerciseId } — mantém prescrição e posição
+  @Roles(Role.PERSONAL)
+  @Put(':id/exercises/:weId/exercise')
+  swapEx(
+    @CurrentUser() trainer: AuthUser,
+    @Param('id') id: string,
+    @Param('weId') weId: string,
+    @Body() dto: SwapWorkoutExerciseDto,
+  ) {
+    return this.swapExercise.execute(id, weId, dto.exerciseId, trainer.userId);
   }
 
   // DELETE /api/workouts/:id/exercises/:weId — 409 se já executado (E1)

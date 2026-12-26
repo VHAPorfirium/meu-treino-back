@@ -14,6 +14,15 @@ import {
   ListFavoriteExercisesUseCase,
   RemoveFavoriteExerciseUseCase,
 } from './application/use-cases/favorite-exercises.use-cases';
+import {
+  DeleteOwnExerciseUseCase,
+  ListOwnExerciseWorkoutsUseCase,
+  UpdateOwnExerciseUseCase,
+} from './application/use-cases/own-exercise.use-cases';
+import { SuggestSimilarExercisesUseCase } from './application/use-cases/suggest-similar-exercises.use-case';
+import { ExerciseMediaService } from './application/exercise-media.service';
+import { OWN_EXERCISE_REPOSITORY } from './domain/own-exercise.repository';
+import { PrismaOwnExerciseRepository } from './infrastructure/prisma-own-exercise.repository';
 import { FAVORITE_EXERCISE_REPOSITORY } from './domain/favorite-exercise.repository';
 import { PrismaFavoriteExerciseRepository } from './infrastructure/prisma-favorite-exercise.repository';
 
@@ -30,6 +39,12 @@ import { PrismaFavoriteExerciseRepository } from './infrastructure/prisma-favori
     ListFavoriteExercisesUseCase,
     AddFavoriteExerciseUseCase,
     RemoveFavoriteExerciseUseCase,
+    { provide: OWN_EXERCISE_REPOSITORY, useClass: PrismaOwnExerciseRepository },
+    ExerciseMediaService,
+    SuggestSimilarExercisesUseCase,
+    UpdateOwnExerciseUseCase,
+    ListOwnExerciseWorkoutsUseCase,
+    DeleteOwnExerciseUseCase,
   ],
   exports: [EXERCISE_REPOSITORY],
 })
