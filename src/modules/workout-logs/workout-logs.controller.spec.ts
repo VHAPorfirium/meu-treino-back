@@ -86,6 +86,41 @@ describe('WorkoutLogsController — X-Total-Count em history e my-history', () =
     expect(setHeader).toHaveBeenCalledWith('X-Total-Count', '112');
   });
 
+  describe('histórico de um aluno só', () => {
+    const buildHistory = (assertActiveLink: jest.Mock) => {
+      const repo = {
+        history: jest.fn().mockResolvedValue([{ id: 'log-1' }]),
+        countHistory: jest.fn().mockResolvedValue(1),
+      };
+      const useCase = new HistoryUseCase(
+        repo as unknown as WorkoutLogRepository,
+        { ...trainerAccess, assertActiveLink } as never,
+      );
+      return { repo, useCase };
+    };
+
+    it('com vínculo ativo, consulta e conta apenas as sessões daquele aluno', async () => {
+      const assertActiveLink = jest.fn().mockResolvedValue({ id: 'vinculo' });
+      const { repo, useCase } = buildHistory(assertActiveLink);
+
+      const result = await useCase.execute({ limit: 5, userId: 'aluna-1' }, 'u-personal');
+
+      expect(result.total).toBe(1);
+      expect(assertActiveLink).toHaveBeenCalledWith('u-personal', 'aluna-1');
+      expect(repo.history).toHaveBeenCalledWith({ limit: 5, userIds: ['aluna-1'] });
+      expect(repo.countHistory).toHaveBeenCalledWith(['aluna-1']);
+    });
+
+    it('sem vínculo ativo, recusa e não consulta nada', async () => {
+      const { repo, useCase } = buildHistory(jest.fn().mockRejectedValue(new Error('sem vínculo')));
+
+      await expect(
+        useCase.execute({ userId: 'aluno-de-outro' }, 'u-personal'),
+      ).rejects.toThrow('sem vínculo');
+      expect(repo.history).not.toHaveBeenCalled();
+    });
+  });
+
   it('falha fechado (403) se o controle multi-personal não estiver disponível', async () => {
     const repo = { history: jest.fn(), countHistory: jest.fn() };
     const history = new HistoryUseCase(repo as unknown as WorkoutLogRepository);

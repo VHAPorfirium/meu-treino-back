@@ -78,7 +78,7 @@ export class AssignProgramToUsersUseCase {
     if (newParticipantIds.length) {
       const isChallengeWithDeadline = ProgramDurationPolicy.hasDeadline(program.type);
       void this.pushService.notifyUsers(newParticipantIds, {
-        title: isChallengeWithDeadline ? 'Nova jornada começando 🏁' : 'Novo programa de treino 💪',
+        title: isChallengeWithDeadline ? 'Nova jornada começando' : 'Novo programa de treino',
         body: `${program.name} já está no seu app.`,
         url: '/treino',
       });

@@ -125,7 +125,7 @@ export class RequestLinkUseCase {
     });
 
     void this.push.notifyUsers([trainee.id], {
-      title: 'Convite de Personal 💪',
+      title: 'Convite de personal',
       body: `${trainer.name} (@${trainer.username}) quer acompanhar seus treinos. Abra o app para confirmar.`,
       url: '/treino',
     });
@@ -444,7 +444,7 @@ export class AcceptLinkUseCase {
     });
 
     void this.push.notifyUsers([result.link.trainerId], {
-      title: 'Vínculo confirmado! 🎉',
+      title: 'Vínculo confirmado',
       body: `${result.link.trainee.name} aceitou seu convite${
         result.portedWorkoutsCount > 0
           ? ` (${result.portedWorkoutsCount} treino(s) portado(s)).`

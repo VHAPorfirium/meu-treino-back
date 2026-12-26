@@ -17,21 +17,32 @@ export class HistoryUseCase {
   ) {}
 
   async execute(
-    opts?: { limit?: number; offset?: number },
+    opts?: { limit?: number; offset?: number; userId?: string },
     trainerId?: string,
   ): Promise<{
     items: any[];
     total: number;
   }> {
-    let userIds: string[] | undefined;
-    if (trainerId && ensureTrainerAccess(this.trainerAccess)) {
-      userIds = await this.trainerAccess.getActiveTraineeIds(trainerId);
-      if (userIds.length === 0) return { items: [], total: 0 };
-    }
+    const { userId, ...page } = opts ?? {};
+    const userIds = await this.resolveVisibleUserIds(trainerId, userId);
+    if (userIds?.length === 0) return { items: [], total: 0 };
+
     const [items, total] = await Promise.all([
-      this.repo.history(userIds ? { ...opts, userIds } : opts),
+      this.repo.history(userIds ? { ...page, userIds } : page),
       this.repo.countHistory(userIds),
     ]);
     return { items, total };
+  }
+
+  /** O personal só enxerga alunos com vínculo ativo, também quando pede um aluno só. */
+  private async resolveVisibleUserIds(
+    trainerId?: string,
+    userId?: string,
+  ): Promise<string[] | undefined> {
+    if (!trainerId) return userId ? [userId] : undefined;
+    ensureTrainerAccess(this.trainerAccess);
+    if (!userId) return this.trainerAccess!.getActiveTraineeIds(trainerId);
+    await this.trainerAccess!.assertActiveLink(trainerId, userId);
+    return [userId];
   }
 }
