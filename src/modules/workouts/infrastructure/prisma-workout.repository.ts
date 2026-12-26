@@ -267,6 +267,23 @@ export class PrismaWorkoutRepository implements WorkoutRepository {
     });
   }
 
+  async swapExercise(
+    workoutExercise: WorkoutExercise,
+    newExerciseId: string,
+  ): Promise<WorkoutExercise> {
+    const [, swappedExercise] = await this.prisma.$transaction([
+      this.prisma.workoutExerciseLog.updateMany({
+        where: { workoutExerciseId: workoutExercise.id, prescribedExerciseId: null },
+        data: { prescribedExerciseId: workoutExercise.exerciseId },
+      }),
+      this.prisma.workoutExercise.update({
+        where: { id: workoutExercise.id },
+        data: { exerciseId: newExerciseId },
+      }),
+    ]);
+    return swappedExercise;
+  }
+
   countExerciseLogs(workoutExerciseId: string): Promise<number> {
     return this.prisma.workoutExerciseLog.count({
       where: { workoutExerciseId },

@@ -15,6 +15,7 @@ import { GetWorkoutUseCase } from './application/use-cases/get-workout.use-case'
 import { UpdateWorkoutUseCase } from './application/use-cases/update-workout.use-case';
 import { DeleteWorkoutUseCase } from './application/use-cases/delete-workout.use-case';
 import { UpdateWorkoutExerciseUseCase } from './application/use-cases/update-workout-exercise.use-case';
+import { SwapWorkoutExerciseUseCase } from './application/use-cases/swap-workout-exercise.use-case';
 import { RemoveWorkoutExerciseUseCase } from './application/use-cases/remove-workout-exercise.use-case';
 import { SetAssigneesUseCase } from './application/use-cases/set-assignees.use-case';
 import { ReorderExercisesUseCase } from './application/use-cases/reorder-exercises.use-case';
@@ -37,6 +38,7 @@ import { WorkoutSessionBuilder } from './application/services/workout-session-bu
     UpdateWorkoutUseCase,
     DeleteWorkoutUseCase,
     UpdateWorkoutExerciseUseCase,
+    SwapWorkoutExerciseUseCase,
     RemoveWorkoutExerciseUseCase,
     SetAssigneesUseCase,
     ReorderExercisesUseCase,

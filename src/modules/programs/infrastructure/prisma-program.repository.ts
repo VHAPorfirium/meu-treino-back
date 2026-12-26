@@ -12,6 +12,7 @@ import {
   ProgramWithDetails,
   UpdateProgramData,
 } from '../domain/program.repository';
+import { performedExerciseId } from '../../workout-logs/domain/performed-exercise';
 import { ProgramReport } from '../domain/program-report';
 
 const PROGRAM_DETAILS_INCLUDE = {
@@ -367,6 +368,7 @@ export class PrismaProgramRepository implements ProgramRepository {
           select: {
             loadUsed: true,
             actualExerciseId: true,
+            prescribedExerciseId: true,
             workoutExercise: { select: { exerciseId: true } },
           },
         },
@@ -378,7 +380,7 @@ export class PrismaProgramRepository implements ProgramRepository {
       exerciseLoads: completedLog.exerciseLogs
         .filter((exerciseLog) => exerciseLog.loadUsed != null)
         .map((exerciseLog) => ({
-          exerciseId: exerciseLog.actualExerciseId ?? exerciseLog.workoutExercise.exerciseId,
+          exerciseId: performedExerciseId(exerciseLog),
           load: exerciseLog.loadUsed as number,
         })),
     }));

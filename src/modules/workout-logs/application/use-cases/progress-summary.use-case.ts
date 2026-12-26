@@ -91,6 +91,9 @@ export class ProgressSummaryUseCase {
                       exercise: { select: { id: true, name: true, namePt: true } },
                     },
                   },
+                  prescribedExercise: {
+                    select: { id: true, name: true, namePt: true },
+                  },
                   actualExercise: {
                     select: { id: true, name: true, namePt: true },
                   },
@@ -259,7 +262,7 @@ export class ProgressSummaryUseCase {
     for (const l of logs) {
       const k = logDay(l);
       for (const e of l.exerciseLogs) {
-        const baseEx = e.workoutExercise?.exercise;
+        const baseEx = e.prescribedExercise ?? e.workoutExercise?.exercise;
         const baseName = baseEx?.namePt || baseEx?.name || '—';
         if (e.status === ExerciseStatus.SKIPPED)
           skipped[baseName] = (skipped[baseName] ?? 0) + 1;

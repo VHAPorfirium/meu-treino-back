@@ -103,6 +103,12 @@ export interface WorkoutRepository {
     },
   ): Promise<WorkoutExercise>;
 
+  /**
+   * Põe outro exercício no lugar, com a mesma prescrição e posição. As sessões já
+   * registradas guardam qual era o exercício naquele dia.
+   */
+  swapExercise(workoutExercise: WorkoutExercise, newExerciseId: string): Promise<WorkoutExercise>;
+
   /** Quantos logs referenciam este exercício do treino (FK sem cascade). */
   countExerciseLogs(workoutExerciseId: string): Promise<number>;
 

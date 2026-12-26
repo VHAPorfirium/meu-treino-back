@@ -17,6 +17,7 @@ import {
 } from '../domain/workout-log.repository';
 import { ExercisePerformanceRecord } from '../domain/exercise-stats-calculator';
 import { TraineeActivity } from '../domain/attention-rules';
+import { performedExerciseId } from '../domain/performed-exercise';
 import { OpenSession } from '../domain/forgotten-session-policy';
 
 const DEFAULT_HISTORY_LIMIT = 100;
@@ -47,11 +48,28 @@ const HISTORY_INCLUDE = {
   exerciseLogs: {
     include: {
       workoutExercise: { select: { id: true, exercise: { select: HISTORY_EXERCISE_SELECT } } },
+      prescribedExercise: { select: HISTORY_EXERCISE_SELECT },
       actualExercise: { select: HISTORY_EXERCISE_SELECT },
       sets: { orderBy: { setNumber: 'asc' as const } },
     },
   },
 };
+
+type HistoryRow = Prisma.WorkoutLogGetPayload<{ include: typeof HISTORY_INCLUDE }>;
+
+/** Se o personal trocou o exercício depois da sessão, ela continua mostrando o daquele dia. */
+function showExerciseOfTheDay(historyRow: HistoryRow) {
+  return {
+    ...historyRow,
+    exerciseLogs: historyRow.exerciseLogs.map(({ prescribedExercise, ...exerciseLog }) => ({
+      ...exerciseLog,
+      workoutExercise: {
+        ...exerciseLog.workoutExercise,
+        exercise: prescribedExercise ?? exerciseLog.workoutExercise.exercise,
+      },
+    })),
+  };
+}
 
 @Injectable()
 export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
@@ -158,32 +176,34 @@ export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
     return count > 0;
   }
 
-  historyByUser(
+  async historyByUser(
     userId: string,
     opts?: { limit?: number; offset?: number },
   ): Promise<any[]> {
-    return this.prisma.workoutLog.findMany({
+    const historyRows = await this.prisma.workoutLog.findMany({
       where: { userId },
       orderBy: { date: 'desc' },
       take: clampHistoryLimit(opts?.limit),
       skip: Math.max(0, Math.trunc(opts?.offset ?? 0)),
       include: HISTORY_INCLUDE,
     });
+    return historyRows.map(showExerciseOfTheDay);
   }
 
   countHistoryByUser(userId: string): Promise<number> {
     return this.prisma.workoutLog.count({ where: { userId } });
   }
 
-  history(opts?: { limit?: number; offset?: number; userIds?: string[] }): Promise<any[]> {
-    if (opts?.userIds && opts.userIds.length === 0) return Promise.resolve([]);
-    return this.prisma.workoutLog.findMany({
+  async history(opts?: { limit?: number; offset?: number; userIds?: string[] }): Promise<any[]> {
+    if (opts?.userIds && opts.userIds.length === 0) return [];
+    const historyRows = await this.prisma.workoutLog.findMany({
       where: opts?.userIds ? { userId: { in: opts.userIds } } : undefined,
       orderBy: { date: 'desc' },
       take: clampHistoryLimit(opts?.limit),
       skip: Math.max(0, Math.trunc(opts?.offset ?? 0)),
       include: HISTORY_INCLUDE,
     });
+    return historyRows.map(showExerciseOfTheDay);
   }
 
   countHistory(userIds?: string[]): Promise<number> {
@@ -310,7 +330,7 @@ export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
     // DISTINCT ON por exercício efetivo evita o truncamento silencioso de
     // exercícios antigos quando outros exercícios do mesmo treino têm muitas sessões.
     const latestRows = await this.prisma.$queryRaw<{ id: string }[]>`
-      SELECT DISTINCT ON (COALESCE(wel."actualExerciseId", we."exerciseId"))
+      SELECT DISTINCT ON (COALESCE(wel."actualExerciseId", wel."prescribedExerciseId", we."exerciseId"))
         wel."id"
       FROM "WorkoutExerciseLog" wel
       INNER JOIN "WorkoutLog" wl ON wl."id" = wel."workoutLogId"
@@ -318,8 +338,8 @@ export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
       WHERE wl."userId" = ${userId}
         AND wl."dayKey" < ${beforeDayKey}
         AND wel."status"::text IN ('DONE', 'REPLACED')
-        AND COALESCE(wel."actualExerciseId", we."exerciseId") IN (${Prisma.join(uniqueExerciseIds)})
-      ORDER BY COALESCE(wel."actualExerciseId", we."exerciseId"), wl."date" DESC, wel."id" DESC
+        AND COALESCE(wel."actualExerciseId", wel."prescribedExerciseId", we."exerciseId") IN (${Prisma.join(uniqueExerciseIds)})
+      ORDER BY COALESCE(wel."actualExerciseId", wel."prescribedExerciseId", we."exerciseId"), wl."date" DESC, wel."id" DESC
     `;
 
     if (latestRows.length === 0) return [];
@@ -331,6 +351,7 @@ export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
         loadUsed: true,
         totalSeconds: true,
         actualExerciseId: true,
+        prescribedExerciseId: true,
         workoutExercise: { select: { exerciseId: true } },
         workoutLog: { select: { date: true } },
         sets: {
@@ -342,7 +363,7 @@ export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
 
     const lastPerformanceByExerciseId = new Map<string, LastPerformanceRecord>();
     for (const performedLog of performedLogs) {
-      const exerciseId = performedLog.actualExerciseId ?? performedLog.workoutExercise.exerciseId;
+      const exerciseId = performedExerciseId(performedLog);
       if (lastPerformanceByExerciseId.has(exerciseId)) continue;
       lastPerformanceByExerciseId.set(exerciseId, {
         exerciseId,
@@ -360,7 +381,11 @@ export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
       where: {
         workoutLog: { userId },
         status: { in: [ExerciseStatus.DONE, ExerciseStatus.REPLACED] },
-        OR: [{ actualExerciseId: exerciseId }, { actualExerciseId: null, workoutExercise: { exerciseId } }],
+        OR: [
+          { actualExerciseId: exerciseId },
+          { actualExerciseId: null, prescribedExerciseId: exerciseId },
+          { actualExerciseId: null, prescribedExerciseId: null, workoutExercise: { exerciseId } },
+        ],
       },
       orderBy: { workoutLog: { date: 'asc' } },
       select: { loadUsed: true, workoutLog: { select: { date: true } }, sets: { select: { weight: true } } },
@@ -410,13 +435,15 @@ export class PrismaWorkoutLogRepository implements WorkoutLogRepository {
       },
       select: {
         workoutLog: { select: { userId: true } },
+        prescribedExercise: { select: { name: true, namePt: true } },
         workoutExercise: { select: { exercise: { select: { name: true, namePt: true } } } },
       },
     });
 
     const skippedCountByUserAndExercise = new Map<string, Map<string, number>>();
     for (const skippedLog of skippedLogs) {
-      const exerciseName = skippedLog.workoutExercise.exercise.namePt ?? skippedLog.workoutExercise.exercise.name;
+      const skippedExercise = skippedLog.prescribedExercise ?? skippedLog.workoutExercise.exercise;
+      const exerciseName = skippedExercise.namePt ?? skippedExercise.name;
       const countByExercise = skippedCountByUserAndExercise.get(skippedLog.workoutLog.userId) ?? new Map<string, number>();
       countByExercise.set(exerciseName, (countByExercise.get(exerciseName) ?? 0) + 1);
       skippedCountByUserAndExercise.set(skippedLog.workoutLog.userId, countByExercise);
