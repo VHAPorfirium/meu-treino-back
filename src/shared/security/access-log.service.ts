@@ -27,6 +27,8 @@ export interface ListAccessLogsQuery {
   to?: Date;
   limit?: number;
   offset?: number;
+  /** Quando `false`, ignora filtro por IP e restringe busca textual aos campos de negócio. */
+  includeTechnicalSearch?: boolean;
 }
 
 export interface AccessLogUserSummary {
@@ -144,11 +146,12 @@ export class AccessLogService {
   }
 
   private buildWhere(query: ListAccessLogsQuery): Prisma.AccessLogWhereInput {
+    const includeTechnical = query.includeTechnicalSearch !== false;
     const where: Prisma.AccessLogWhereInput = {};
     if (query.event) where.event = query.event;
     if (query.userId) where.userId = query.userId;
     if (query.actorUserId) where.actorUserId = query.actorUserId;
-    if (query.ip) where.ip = query.ip;
+    if (includeTechnical && query.ip) where.ip = query.ip;
     if (query.from || query.to) {
       where.createdAt = {
         ...(query.from ? { gte: query.from } : {}),
@@ -158,14 +161,19 @@ export class AccessLogService {
     const q = query.search?.trim();
     if (q) {
       where.OR = [
-        { ip: { contains: q, mode: 'insensitive' } },
         { identifierMasked: { contains: q, mode: 'insensitive' } },
-        { path: { contains: q, mode: 'insensitive' } },
-        { reason: { contains: q, mode: 'insensitive' } },
-        { requestId: { contains: q, mode: 'insensitive' } },
         { user: { username: { contains: q, mode: 'insensitive' } } },
         { user: { name: { contains: q, mode: 'insensitive' } } },
         { actor: { username: { contains: q, mode: 'insensitive' } } },
+        { actor: { name: { contains: q, mode: 'insensitive' } } },
+        ...(includeTechnical
+          ? [
+              { ip: { contains: q, mode: 'insensitive' as const } },
+              { path: { contains: q, mode: 'insensitive' as const } },
+              { reason: { contains: q, mode: 'insensitive' as const } },
+              { requestId: { contains: q, mode: 'insensitive' as const } },
+            ]
+          : []),
       ];
     }
     return where;

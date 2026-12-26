@@ -11,8 +11,10 @@ import {
   getAppTimezone,
   somarDias,
 } from '../../../shared/time/dia-local';
+import type { AdminAuditScope } from '../../../shared/auth/platform-admin';
 
 export interface AdminOverviewResponse {
+  scope: AdminAuditScope;
   generatedAt: string;
   externalGrafanaUrl: string | null;
   database: {
@@ -108,7 +110,10 @@ export class GetAdminOverviewUseCase {
     private readonly metrics: MetricsService,
   ) {}
 
-  async execute(windowMinutes = 1440): Promise<AdminOverviewResponse> {
+  async execute(
+    windowMinutes = 1440,
+    scope: AdminAuditScope = 'academy',
+  ): Promise<AdminOverviewResponse> {
     const now = new Date();
     const dbPart =
       typeof this.cache.lembrarGlobal === 'function'
@@ -120,15 +125,20 @@ export class GetAdminOverviewUseCase {
         : await this.loadDatabaseSummary(now);
 
     const cacheStats = await this.cache.estatisticas();
+    const isPlatform = scope === 'platform';
 
     return {
+      scope,
       generatedAt: now.toISOString(),
-      externalGrafanaUrl: resolveGrafanaUrl(),
+      externalGrafanaUrl: isPlatform ? resolveGrafanaUrl() : null,
       database: dbPart.database,
       cache: cacheStats,
       http: this.metrics.getSnapshot(windowMinutes),
       academy: dbPart.academy,
-      security: dbPart.security,
+      security: {
+        ...dbPart.security,
+        topSuspiciousIps24h: isPlatform ? dbPart.security.topSuspiciousIps24h : [],
+      },
     };
   }
 

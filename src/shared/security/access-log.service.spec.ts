@@ -105,6 +105,27 @@ describe('AccessLogService', () => {
       skip: 0,
     });
   });
+
+  it('ignora filtro por IP e omite busca em ip/path/requestId quando includeTechnicalSearch=false', async () => {
+    const prisma = makePrismaMock();
+    const service = new AccessLogService(prisma as unknown as PrismaService);
+
+    await service.listDetailed({
+      ip: '203.0.113.10',
+      search: 'maria',
+      includeTechnicalSearch: false,
+    });
+
+    const calledWhere = prisma.accessLog.findMany.mock.calls[0][0].where;
+    expect(calledWhere.ip).toBeUndefined();
+    expect(calledWhere.OR).toEqual([
+      { identifierMasked: { contains: 'maria', mode: 'insensitive' } },
+      { user: { username: { contains: 'maria', mode: 'insensitive' } } },
+      { user: { name: { contains: 'maria', mode: 'insensitive' } } },
+      { actor: { username: { contains: 'maria', mode: 'insensitive' } } },
+      { actor: { name: { contains: 'maria', mode: 'insensitive' } } },
+    ]);
+  });
 });
 
 describe('SecurityLogger + AccessLogService', () => {

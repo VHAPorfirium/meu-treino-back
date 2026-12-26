@@ -14,4 +14,5 @@ export interface AuthUser {
   name: string;
   username: string;
   mustChangePassword: boolean;
+  isPlatformAdmin?: boolean;
 }

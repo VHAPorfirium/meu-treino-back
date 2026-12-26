@@ -116,8 +116,9 @@ describe('GetAdminOverviewUseCase', () => {
       metrics,
     );
 
-    const overview = await useCase.execute(1440);
+    const overview = await useCase.execute(1440, 'platform');
 
+    expect(overview.scope).toBe('platform');
     expect(overview.externalGrafanaUrl).toBe('https://grafana.ritmo.app/d/overview');
     // Migration com rolled_back_at preenchido não marca banco como degraded
     expect(overview.database).toMatchObject({
@@ -164,7 +165,11 @@ describe('GetAdminOverviewUseCase', () => {
     ]);
 
     // Segunda chamada dentro da janela de 15s reaproveita cache global sem reconsultar o banco
-    await useCase.execute(60);
+    // e para escopo academy omite IPs suspeitos e link de Grafana
+    const academyOverview = await useCase.execute(60, 'academy');
+    expect(academyOverview.scope).toBe('academy');
+    expect(academyOverview.security.topSuspiciousIps24h).toEqual([]);
+    expect(academyOverview.externalGrafanaUrl).toBeNull();
     expect(cache.lembrarGlobal).toHaveBeenCalledTimes(2);
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(4);
   });
@@ -198,7 +203,7 @@ describe('GetAdminOverviewUseCase', () => {
       new MetricsService(),
     );
 
-    const overview = await useCase.execute();
+    const overview = await useCase.execute(1440, 'platform');
     expect(overview.externalGrafanaUrl).toBeNull();
   });
 });
