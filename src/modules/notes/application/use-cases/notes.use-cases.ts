@@ -44,7 +44,7 @@ export class CreateNoteUseCase {
       trainerLinkId: link.id,
     });
     void this.push.notifyUsers([dto.toId], {
-      title: 'Recado do seu personal 📝',
+      title: 'Recado do seu personal',
       body: note.text.length > 90 ? note.text.slice(0, 87) + '…' : note.text,
       url: '/treino/recados',
     });
@@ -103,7 +103,7 @@ export class BroadcastNoteUseCase {
     );
 
     void this.push.notifyUsers(targetIds, {
-      title: 'Recado do seu personal 📝',
+      title: 'Recado do seu personal',
       body: text.length > 90 ? text.slice(0, 87) + '…' : text,
       url: '/treino/recados',
     });

@@ -83,7 +83,7 @@ export class SetAssigneesUseCase {
     const added = wanted.filter((id) => !before.has(id));
     if (added.length) {
       void this.push.notifyUsers(added, {
-        title: 'Novo treino pra você 💪',
+        title: 'Novo treino para você',
         body: `${workout.name} foi adicionado à sua lista.`,
         url: '/treino',
       });
