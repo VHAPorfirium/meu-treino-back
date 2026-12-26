@@ -30,6 +30,8 @@ const TABELAS_ESPERADAS = [
   'AccessLog',
   // Plataforma Multi-Personal (v2.0)
   'TrainerTraineeLink',
+  // Remarcar treino de dia
+  'WorkoutReschedule',
 ] as const;
 
 /**
@@ -60,6 +62,7 @@ const COLUNAS_ESPERADAS: [tabela: string, coluna: string][] = [
   ['WorkoutLog', 'programAssignmentId'],
   ['ProgressPhoto', 'trainerLinkId'],
   ['TrainerNote', 'trainerLinkId'],
+  ['WorkoutLog', 'rescheduledFromDayKey'], // remarcar treino de dia
 ];
 
 type Passo = { ok: boolean; code?: string; error?: string };
