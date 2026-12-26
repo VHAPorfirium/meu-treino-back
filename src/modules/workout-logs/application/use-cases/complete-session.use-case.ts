@@ -57,6 +57,7 @@ export class CompleteSessionUseCase {
           userId,
           log.workoutId,
           log.programAssignmentId ?? null,
+          log.dayKey,
         )
       : null;
     return { ...feito, summary, programCompletion };
@@ -70,9 +71,15 @@ export class CompleteSessionUseCase {
     userId: string,
     workoutId: string,
     programAssignmentId: string | null,
+    sessionDayKey: string,
   ): Promise<ProgramCompletionResult | null> {
     try {
-      return await this.completeProgramIfFinished.execute(userId, workoutId, programAssignmentId);
+      return await this.completeProgramIfFinished.execute(
+        userId,
+        workoutId,
+        programAssignmentId,
+        sessionDayKey,
+      );
     } catch (err) {
       const e = err as { message?: string; stack?: string };
       this.logger.error(

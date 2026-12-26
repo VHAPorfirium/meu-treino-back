@@ -19,6 +19,9 @@ const NOT_COMPLETED: ProgramCompletionResult = { programCompleted: false, report
  * Chamado sempre que o aluno finaliza um treino. Se o treino é de um programa
  * com prazo e o último dia já chegou, encerra a jornada e grava o relatório.
  * O treino contínuo nunca é encerrado por aqui.
+ *
+ * O que vale é o dia da SESSÃO, não o de hoje: um treino do dia 29 fechado
+ * automaticamente no dia 30 não pode encerrar o desafio antes do último treino.
  */
 @Injectable()
 export class CompleteProgramIfFinishedUseCase {
@@ -32,6 +35,7 @@ export class CompleteProgramIfFinishedUseCase {
     userId: string,
     completedWorkoutId: string,
     sessionProgramAssignmentId?: string | null,
+    sessionDayKey?: string,
   ): Promise<ProgramCompletionResult> {
     const currentAssignment = await this.programRepository.findCurrentAssignmentByUser(userId);
     if (!currentAssignment || currentAssignment.status !== ProgramStatus.ACTIVE) return NOT_COMPLETED;
@@ -45,7 +49,7 @@ export class CompleteProgramIfFinishedUseCase {
     if (!workoutBelongsToProgram) return NOT_COMPLETED;
 
     const { progress, completedSessions } =
-      await this.programProgressService.calculateForAssignment(currentAssignment);
+      await this.programProgressService.calculateForAssignment(currentAssignment, sessionDayKey);
     if (!progress || !progress.isLastDayReached) return NOT_COMPLETED;
 
     const programReport: ProgramReport = {
