@@ -140,6 +140,7 @@ model Exercise {
   muscleGroup    MuscleGroup @relation(fields: [muscleGroupId], references: [id])
   createdById    String? // null = catálogo global; preenchido = exercício próprio do personal
   createdBy      User?       @relation("CreatedExercises", fields: [createdById], references: [id], onDelete: SetNull)
+  archivedAt     DateTime? // preenchido quando duplicado do catálogo foi arquivado pela curadoria
 
   alternativesFrom ExerciseAlternative[] @relation("BaseExercise")
   alternativesTo   ExerciseAlternative[] @relation("AlternativeExercise")
@@ -153,6 +154,7 @@ model Exercise {
   @@index([muscleGroupId])
   @@index([namePt])
   @@index([createdById])
+  @@index([archivedAt])
 }
 
 model ExerciseAlternative {

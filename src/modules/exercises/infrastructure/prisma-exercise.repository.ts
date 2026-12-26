@@ -24,15 +24,16 @@ export class PrismaExerciseRepository implements ExerciseRepository {
   ): Prisma.ExerciseWhereInput {
     if (onlyOwn) {
       return viewerTrainerId
-        ? { createdById: viewerTrainerId }
+        ? { createdById: viewerTrainerId, archivedAt: null }
         : { id: '__never_match__' };
     }
     if (viewerTrainerId) {
       return {
+        archivedAt: null,
         OR: [{ createdById: null }, { createdById: viewerTrainerId }],
       };
     }
-    return { createdById: null };
+    return { createdById: null, archivedAt: null };
   }
 
   /** Monta o WHERE a partir dos filtros (todos combináveis entre si, com isolamento por personal). */
@@ -51,7 +52,7 @@ export class PrismaExerciseRepository implements ExerciseRepository {
       andClauses.push({ equipment: filter.equipment });
     }
 
-    const q = filter.search?.trim();
+    const q = filter.search?.trim().replace(/\s+/g, ' ');
     if (q) {
       // E11 — busca nos DOIS idiomas. Quem digita "supino" acha, e quem digita
       // "bench" continua achando: o catálogo veio em inglês e muita gente
@@ -140,7 +141,10 @@ export class PrismaExerciseRepository implements ExerciseRepository {
 
   async findAlternatives(exerciseId: string): Promise<Exercise[]> {
     const rows = await this.prisma.exerciseAlternative.findMany({
-      where: { baseExerciseId: exerciseId },
+      where: {
+        baseExerciseId: exerciseId,
+        alt: { archivedAt: null },
+      },
       include: { alt: true },
       orderBy: { alt: { name: 'asc' } },
     });

@@ -14,7 +14,10 @@ import { FavoriteExerciseRepository } from '../../domain/favorite-exercise.repos
 import { CreateExerciseUseCase } from './create-exercise.use-case';
 import { AddFavoriteExerciseUseCase } from './favorite-exercises.use-cases';
 import { GetExerciseUseCase } from './get-exercise.use-case';
-import { ListExercisesUseCase } from './list-exercises.use-case';
+import {
+  ListExercisesUseCase,
+  normalizeExerciseSearch,
+} from './list-exercises.use-case';
 
 function makePassThroughCache(): CacheService {
   return {
@@ -71,6 +74,7 @@ describe('Exercícios próprios do Personal — criação, listagem e isolamento
           attribution: null,
           muscleGroupId: 'mg-chest',
           createdById: null,
+          archivedAt: null,
           createdAt: new Date(),
         },
       ],
@@ -78,14 +82,21 @@ describe('Exercícios próprios do Personal — criação, listagem e isolamento
 
     const repo: ExerciseRepository = {
       async findMany(filter) {
+        const q = filter.search?.toLowerCase();
         const items = Array.from(store.values()).filter((ex) => {
-          if (filter.onlyOwn) {
-            return Boolean(filter.viewerTrainerId && ex.createdById === filter.viewerTrainerId);
-          }
-          if (filter.viewerTrainerId) {
-            return ex.createdById === null || ex.createdById === filter.viewerTrainerId;
-          }
-          return ex.createdById === null;
+          if (ex.archivedAt) return false;
+          const visible = filter.onlyOwn
+            ? Boolean(filter.viewerTrainerId && ex.createdById === filter.viewerTrainerId)
+            : filter.viewerTrainerId
+              ? ex.createdById === null || ex.createdById === filter.viewerTrainerId
+              : ex.createdById === null;
+          if (!visible) return false;
+          if (!q) return true;
+          return [ex.name, ex.namePt, ex.target, ex.targetPt, ex.equipment, ex.equipmentPt]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+            .includes(q);
         });
         return {
           items,
@@ -130,6 +141,7 @@ describe('Exercícios próprios do Personal — criação, listagem e isolamento
           attribution: null,
           muscleGroupId: input.muscleGroupId,
           createdById: input.createdById,
+          archivedAt: null,
           createdAt: new Date(),
         };
         store.set(created.id, created);
@@ -267,5 +279,35 @@ describe('Exercícios próprios do Personal — criação, listagem e isolamento
 
     expect(workoutRepo.addExercise).not.toHaveBeenCalled();
     expect(workoutRepo.addExercisesBatch).not.toHaveBeenCalled();
+  });
+
+  it('busca ignora espaços sobrando no começo, meio e fim e oculta duplicados arquivados', async () => {
+    const { repo, store } = createInMemoryExercises();
+    store.set('ex-dup-archived', {
+      ...store.get('ex-global')!,
+      id: 'ex-dup-archived',
+      externalId: '0099',
+      archivedAt: new Date(),
+    });
+
+    const cache = makePassThroughCache();
+    const listExercises = new ListExercisesUseCase(repo, cache);
+
+    expect(normalizeExerciseSearch('   supino    reto   ')).toBe('supino reto');
+    expect(normalizeExerciseSearch('    ')).toBeUndefined();
+
+    const clean = await listExercises.execute({ search: 'supino reto' }, PERSONAL_A);
+    const spaced = await listExercises.execute(
+      { search: '   supino    reto   ' },
+      PERSONAL_A,
+    );
+
+    expect(clean.items.map((e) => e.id)).toEqual(['ex-global']);
+    expect(spaced.items.map((e) => e.id)).toEqual(clean.items.map((e) => e.id));
+    expect(spaced.total).toBe(clean.total);
+
+    // Mesma chave de cache para a busca com e sem espaços sobrando
+    const calls = (cache.lembrarDoUsuario as jest.Mock).mock.calls;
+    expect(calls[0][1]).toBe(calls[1][1]);
   });
 });

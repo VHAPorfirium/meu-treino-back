@@ -44,10 +44,20 @@ const comoPalavra = (termo: string) => new RegExp(`\\b${escapa(termo)}\\b`, 'i')
 function normaliza(nome: string): string {
   return nome
     .toLowerCase()
+    .replace(/в°/g, '°')
+    .replace(/\bez-barbell\b/g, 'ez barbell')
+    .replace(/\bez-bar\b/g, 'ez bar')
+    .replace(/\bsz-bar\b/g, 'ez bar')
+    .replace(/\bparallel bars\b/g, 'parallel')
     .replace(/\((male|female)\)/g, ' ')
     .replace(/\bv\.?\s*\d+\b/g, ' ') // "V. 3"
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export interface ContextoTraducao {
+  bodyPart?: string | null;
+  equipment?: string | null;
 }
 
 export interface ResultadoTraducao {
@@ -57,7 +67,10 @@ export interface ResultadoTraducao {
   faltando: string[];
 }
 
-export function traduzNome(nome: string): ResultadoTraducao {
+export function traduzNome(
+  nome: string,
+  contexto?: ContextoTraducao,
+): ResultadoTraducao {
   let resto = normaliza(nome);
   let nucleo: string | null = null;
 
@@ -94,8 +107,23 @@ export function traduzNome(nome: string): ResultadoTraducao {
   const faltando: string[] = [];
 
   for (const w of palavras) {
-    if (!nucleo && G.nucleos[w]) nucleo = G.nucleos[w];
-    else if (G.partesDoCorpo[w]) alvo.push(G.partesDoCorpo[w]);
+    if (!nucleo && G.nucleos[w]) {
+      if (
+        (w === 'press' || w === 'presses') &&
+        (contexto?.bodyPart === 'shoulders' ||
+          contexto?.bodyPart === 'waist' ||
+          /\b(overhead|behind|shoulder|arnold|bradford|scott)\b/i.test(nome))
+      ) {
+        nucleo = 'Desenvolvimento';
+      } else if (
+        (w === 'press' || w === 'presses') &&
+        contexto?.bodyPart === 'upper legs'
+      ) {
+        nucleo = 'Leg press';
+      } else {
+        nucleo = G.nucleos[w];
+      }
+    } else if (G.partesDoCorpo[w]) alvo.push(G.partesDoCorpo[w]);
     else if (G.modificadores[w]) sufixos.push(G.modificadores[w]);
     else if (G.nucleos[w]) sufixos.push(G.nucleos[w].toLowerCase());
     else faltando.push(w);
@@ -109,6 +137,13 @@ export function traduzNome(nome: string): ResultadoTraducao {
   if (
     sufixoEquip === 'na máquina' &&
     G._maquinaImplicita.some((t) => nucleo!.toLowerCase().includes(t.toLowerCase()))
+  ) {
+    sufixoEquip = null;
+  }
+
+  if (
+    sufixoEquip === 'com roda abdominal' &&
+    nucleo.toLowerCase().includes('roda abdominal')
   ) {
     sufixoEquip = null;
   }

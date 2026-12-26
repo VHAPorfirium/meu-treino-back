@@ -19,6 +19,16 @@ function looksLikeId(value: string): boolean {
 }
 
 /**
+ * Normaliza o termo de busca removendo espaços extras no começo, meio e fim,
+ * garantindo que "  supino   reto  " e "supino reto" gerem a mesma consulta e chave de cache.
+ */
+export function normalizeExerciseSearch(value?: string): string | undefined {
+  if (!value) return undefined;
+  const normalized = value.trim().replace(/\s+/g, ' ');
+  return normalized.length > 0 ? normalized : undefined;
+}
+
+/**
  * Chave do cache a partir dos filtros JÁ NORMALIZADOS (não da querystring crua).
  *
  * Por que normalizar: `?a=1&b=2` e `?b=2&a=1` são a mesma consulta, e `?page=1` e
@@ -32,12 +42,12 @@ function chaveDaBusca(f: ListExercisesFilter): string {
   const partes = [
     `g=${f.muscleGroupId ?? f.muscleGroupName ?? ''}`,
     `e=${(f.equipment ?? '').trim().toLowerCase()}`,
-    `s=${(f.search ?? '').trim().toLowerCase()}`,
+    `s=${(normalizeExerciseSearch(f.search) ?? '').toLowerCase()}`,
     `own=${f.onlyOwn ? '1' : '0'}`,
     `p=${f.page ?? 1}`,
     `n=${f.pageSize ?? DEFAULT_PAGE_SIZE}`,
   ];
-  return `ex:list:v2:${partes.join('&')}`;
+  return `ex:list:v3:${partes.join('&')}`;
 }
 
 async function resolveViewerTrainerId(
@@ -69,7 +79,7 @@ export class ListExercisesUseCase {
     const viewerTrainerId = await resolveViewerTrainerId(actor, this.trainerAccess);
     const onlyOwn = Boolean(query.onlyOwn && actor?.role === Role.PERSONAL);
     const filter: ListExercisesFilter = {
-      search: query.search,
+      search: normalizeExerciseSearch(query.search),
       equipment: query.equipment,
       viewerTrainerId,
       onlyOwn,
@@ -111,12 +121,12 @@ export class ListEquipmentUseCase {
     if (viewerTrainerId) {
       return this.cache.lembrarDoUsuario(
         viewerTrainerId,
-        'ex:equip:v2',
+        'ex:equip:v3',
         TTL.CATALOGO,
         () => this.repo.listEquipment(viewerTrainerId),
       );
     }
-    return this.cache.lembrarGlobal('ex:equip:v2', TTL.CATALOGO, () =>
+    return this.cache.lembrarGlobal('ex:equip:v3', TTL.CATALOGO, () =>
       this.repo.listEquipment(null),
     );
   }
