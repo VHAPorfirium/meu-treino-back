@@ -124,6 +124,10 @@ Base: `/api` · Auth: cookie `mt_token` (`HttpOnly; SameSite=Lax`) ou `Authoriza
 | GET | `/muscle-groups` | ambos |
 | GET/POST/PATCH/DELETE | `/workouts` · `/workouts/:id/exercises` | ADMIN |
 | GET | `/workouts/today?dayOfWeek=` · `/workouts/mine` | TRAINEE |
+| GET | `/workout-reschedules` · `/workout-reschedules/options/:workoutId` | TRAINEE |
+| POST | `/workout-reschedules` `{ workoutId, originalDayKey, scheduledDayKey }` | TRAINEE |
+| DELETE | `/workout-reschedules/:id` | TRAINEE |
+| GET | `/workout-reschedules/trainee/:traineeId` | PERSONAL (vínculo ativo) |
 | POST | `/workout-logs` `{ workoutId }` | TRAINEE |
 | PATCH | `/workout-logs/:id/exercises/:weId` | TRAINEE |
 | PATCH | `/workout-logs/:id/complete` | TRAINEE |
