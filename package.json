@@ -36,7 +36,6 @@
     "@nestjs/platform-express": "^10.4.15",
     "@nestjs/throttler": "^6.2.1",
     "@prisma/client": "^5.22.0",
-    "@supabase/supabase-js": "^2.45.4",
     "argon2": "^0.41.1",
     "cache-manager": "^5.7.6",
     "class-transformer": "^0.5.1",

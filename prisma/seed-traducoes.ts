@@ -112,7 +112,7 @@ async function main() {
     return;
   }
 
-  // lotes pequenos: o pooler do Supabase tem connection_limit=1
+  // lotes pequenos: um pooler pode ter connection_limit=1
   const LOTE = 50;
   for (let i = 0; i < atualizacoes.length; i += LOTE) {
     await prisma.$transaction(
