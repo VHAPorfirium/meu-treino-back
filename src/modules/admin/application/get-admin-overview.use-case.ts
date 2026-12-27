@@ -12,6 +12,10 @@ import {
   inicioDaSemanaLocal,
   somarDias,
 } from '../../../shared/time/dia-local';
+import {
+  ReadStorageUsageUseCase,
+  StorageUsage,
+} from '../../stored-files/application/read-storage-usage.use-case';
 import type { AdminAuditScope } from '../../../shared/auth/platform-admin';
 
 export interface AdminOverviewResponse {
@@ -33,6 +37,8 @@ export interface AdminOverviewResponse {
     taxaAcerto: number;
     emVoo: number;
   };
+  /** `null` quando a leitura do disco falha: o resto do painel continua. */
+  storage: StorageUsage | null;
   http: HttpMetricsSnapshot;
   academy: {
     users: {
@@ -112,6 +118,7 @@ export class GetAdminOverviewUseCase {
     private readonly prisma: PrismaService,
     private readonly cache: CacheService,
     private readonly metrics: MetricsService,
+    private readonly storageUsage: ReadStorageUsageUseCase,
   ) {}
 
   async execute(
@@ -137,6 +144,7 @@ export class GetAdminOverviewUseCase {
       externalGrafanaUrl: isPlatform ? resolveGrafanaUrl() : null,
       database: dbPart.database,
       cache: cacheStats,
+      storage: await this.storageUsage.execute().catch(() => null),
       http: this.metrics.getSnapshot(windowMinutes),
       academy: dbPart.academy,
       security: {
