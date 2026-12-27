@@ -36,14 +36,13 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       # local direto (sem proxy) = 0; Nginx na VPS = 1; Vercel + Nginx = 2
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
-      # push/fotos (E6) — opcionais em dev
+      # push (E6) — opcional em dev
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:dev@example.com}
-      SUPABASE_URL: ${SUPABASE_URL:-}
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
-      SUPABASE_BUCKET: ${SUPABASE_BUCKET:-exercises}
-      SUPABASE_PROGRESS_BUCKET: ${SUPABASE_PROGRESS_BUCKET:-progress}
+    volumes:
+      # fotos e vídeos enviados pelo app
+      - arquivos:/data/arquivos
     ports:
       - "3000:3000"
     # logs em JSON (1 evento por linha) — é o que o Alloy coleta (Frente B)
@@ -112,6 +111,7 @@ services:
 
 volumes:
   pgdata:
+  arquivos:
   loki-data:
   alloy-data:
   grafana-data:
