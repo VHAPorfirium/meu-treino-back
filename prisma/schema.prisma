@@ -86,6 +86,9 @@ model User {
   createdExercises   Exercise[]           @relation("CreatedExercises")
   trainerLinks       TrainerTraineeLink[] @relation("TrainerLinks")
   traineeLinks       TrainerTraineeLink[] @relation("TraineeLinks")
+  traineeProfile     TraineeProfile?
+  bodyMeasurements   BodyMeasurement[]    @relation("MeasuredTrainee")
+  recordedMeasurements BodyMeasurement[]  @relation("MeasurementRecorder")
   createdAt          DateTime             @default(now())
 
   @@unique([cpfHash, role])
@@ -424,4 +427,49 @@ model AccessLog {
   @@index([event, createdAt])
   @@index([userId, createdAt])
   @@index([ip, createdAt])
+}
+
+enum TraineeGoal {
+  LOSE_WEIGHT
+  GAIN_MUSCLE
+  GAIN_STRENGTH
+  CONDITIONING
+  HEALTH
+}
+
+/// O que o aluno conta sobre si e corrige sozinho. O peso atual não mora aqui: é a última
+/// medição de `BodyMeasurement`, para nunca haver dois pesos diferentes.
+model TraineeProfile {
+  userId              String       @id
+  goal                TraineeGoal?
+  goalDetails         String? // o objetivo nas palavras do aluno
+  heightInCentimeters Int?
+  targetWeight        Float? // kg
+  updatedAt           DateTime     @updatedAt
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum BodyMeasurementType {
+  WEIGHT
+  WAIST
+  HIP
+  CHEST
+  ARM
+  THIGH
+  CALF
+}
+
+/// Uma medida num dia: peso em kg, o resto em cm. Medir de novo no mesmo dia corrige a anterior.
+model BodyMeasurement {
+  id           String              @id @default(cuid())
+  userId       String
+  type         BodyMeasurementType
+  value        Float
+  dayKey       String // 'YYYY-MM-DD' no fuso de APP_TIMEZONE
+  recordedById String? // o próprio aluno ou o personal
+  createdAt    DateTime            @default(now())
+  user         User                @relation("MeasuredTrainee", fields: [userId], references: [id], onDelete: Cascade)
+  recordedBy   User?               @relation("MeasurementRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, type, dayKey])
 }

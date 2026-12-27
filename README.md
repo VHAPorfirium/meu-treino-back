@@ -15,7 +15,7 @@ Parte do projeto descrito em `../SYSTEM_DESIGN.md`. 2 usuários (ADMIN + TRAINEE
 ## Estrutura
 ```
 src/
-  modules/{auth,users,exercises,muscle-groups,workouts,workout-logs,programs,progress-photos,notes,push,health}/
+  modules/{auth,users,exercises,muscle-groups,workouts,workout-logs,programs,progress-photos,evolution,notes,push,health}/
     domain/         # interfaces de repositório + tipos
     application/    # use-cases + DTOs
     infrastructure/ # implementação Prisma dos repositórios
@@ -188,6 +188,10 @@ Base: `/api` · Auth: cookie `mt_token` (`HttpOnly; SameSite=Lax`) ou `Authoriza
 | POST | `/workout-reschedules` `{ workoutId, originalDayKey, scheduledDayKey }` | TRAINEE |
 | DELETE | `/workout-reschedules/:id` | TRAINEE |
 | GET | `/workout-reschedules/trainee/:traineeId` | PERSONAL (vínculo ativo) |
+| GET | `/evolution` · `/evolution/trainee/:traineeId` | TRAINEE · PERSONAL (vínculo ativo) |
+| PATCH | `/evolution/profile` `{ goal?, goalDetails?, heightInCentimeters?, targetWeight?, currentWeight? }` | TRAINEE |
+| POST | `/evolution/measurements` · `/evolution/trainee/:traineeId/measurements` `{ dayKey, values: [{ type, value }] }` | TRAINEE · PERSONAL (vínculo ativo) |
+| DELETE | `/evolution/measurements/:id` | TRAINEE (as próprias) · PERSONAL (as que registrou) |
 | POST | `/workout-logs` `{ workoutId }` | TRAINEE |
 | PATCH | `/workout-logs/:id/exercises/:weId` | TRAINEE |
 | PATCH | `/workout-logs/:id/complete` | TRAINEE |

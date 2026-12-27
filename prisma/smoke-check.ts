@@ -39,6 +39,8 @@ const EXPECTED_TABLES = [
   'ProgramAssignment',
   'FavoriteExercise',
   'AccessLog',
+  'TraineeProfile',
+  'BodyMeasurement',
 ] as const;
 
 const EXPECTED_INDEXES = [
@@ -55,6 +57,7 @@ const EXPECTED_INDEXES = [
   'WorkoutLog_dayKey_idx',
   'WorkoutAssignment_workoutId_userId_key',
   'FavoriteExercise_userId_exerciseId_key',
+  'BodyMeasurement_userId_type_dayKey_key',
 ] as const;
 
 class SmokeRollback extends Error {

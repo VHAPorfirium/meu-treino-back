@@ -32,6 +32,9 @@ const TABELAS_ESPERADAS = [
   'TrainerTraineeLink',
   // Remarcar treino de dia
   'WorkoutReschedule',
+  // Evolução do aluno
+  'TraineeProfile',
+  'BodyMeasurement',
 ] as const;
 
 /**
