@@ -47,7 +47,7 @@ export class CreateExerciseUseCase {
     const created = await this.repo.create({
       externalId,
       ...describeOwnExercise(dto, muscleGroup),
-      ...this.media.describeMedia(actor.userId, dto),
+      ...(await this.media.describeMedia(actor.userId, dto)),
       createdById,
     });
 

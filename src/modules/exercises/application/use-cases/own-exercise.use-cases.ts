@@ -53,7 +53,7 @@ export class UpdateOwnExerciseUseCase {
 
     const updatedExercise = await this.ownExercises.update(exerciseId, {
       ...describeOwnExercise(dto, muscleGroup),
-      ...this.media.describeMedia(trainerId, dto),
+      ...(await this.media.describeMedia(trainerId, dto)),
     });
     await forgetExercise(this.cache, exerciseId, trainerId);
     await this.media.removeUnused(currentExercise, updatedExercise);
