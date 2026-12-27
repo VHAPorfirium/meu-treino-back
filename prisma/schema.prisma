@@ -301,12 +301,12 @@ model SetLog {
   @@unique([workoutExerciseLogId, setNumber])
 }
 
-/// E6 — foto de progresso (arquivo no bucket PRIVADO `progress` do Supabase; aqui só o caminho).
+/// E6 — foto de progresso (arquivo no armazenamento, privado; aqui só o caminho).
 /// Isolada por `trainerLinkId` na visão do Personal (o aluno sempre vê todas as próprias fotos).
 model ProgressPhoto {
   id            String              @id @default(cuid())
   userId        String
-  path          String              @unique // ex: <userId>/<uuid>.jpg
+  path          String              @unique // ex: fotos-de-progresso/<userId>/<uuid>.jpg
   takenAt       DateTime            @default(now())
   note          String?
   trainerLinkId String? // vínculo ACTIVE no momento do upload (isola fotos entre personais)

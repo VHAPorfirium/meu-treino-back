@@ -5,7 +5,7 @@
  *  1. Lê exercises.json local (DATASET_PATH)
  *  2. Cria MuscleGroups a partir dos 10 body_parts (com displayName pt-BR)
  *  3. Traduz instruções pt-BR (provider plugável + cache determinístico)
- *  4. Resolve mídia (raw GitHub OU upload Supabase Storage)
+ *  4. Aponta a mídia para o GitHub do dataset
  *  5. Upsert de Exercises (idempotente por externalId)
  *  6. Gera ExerciseAlternative (mesmo target+bodyPart, equipamento diferente, com cap)
  *  7. Cria os 3 usuários (Admin, Victor, Ninfa) via syncUsers — PIN em hash argon2
@@ -30,13 +30,6 @@ const TRANSLATION_PROVIDER = (process.env.TRANSLATION_PROVIDER ?? 'none') as
 const LIBRETRANSLATE_URL =
   process.env.LIBRETRANSLATE_URL ?? 'https://libretranslate.com/translate';
 const LIBRETRANSLATE_API_KEY = process.env.LIBRETRANSLATE_API_KEY ?? '';
-
-const MEDIA_PROVIDER = (process.env.MEDIA_PROVIDER ?? 'none') as
-  | 'none'
-  | 'supabase';
-const SUPABASE_URL = process.env.SUPABASE_URL ?? '';
-const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
-const SUPABASE_BUCKET = process.env.SUPABASE_BUCKET ?? 'exercises';
 
 const MAX_ALTERNATIVES = 6;
 const TRANSLATION_CACHE = path.join(__dirname, 'translations.pt-BR.json');
@@ -130,42 +123,12 @@ async function translatePt(
   }
 }
 
-// ----- mídia -----
-let supabase: any = null;
-function initSupabase() {
-  if (MEDIA_PROVIDER !== 'supabase') return;
-  if (!SUPABASE_URL || !SUPABASE_KEY)
-    throw new Error('MEDIA_PROVIDER=supabase exige SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY');
-  // require dinâmico p/ não quebrar quando provider = none
-  const { createClient } = require('@supabase/supabase-js');
-  supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
-}
-
-async function resolveMedia(relPath: string): Promise<string> {
-  if (MEDIA_PROVIDER === 'none') return RAW_BASE + relPath;
-
-  const localFile = path.resolve(process.cwd(), DATASET_PATH, relPath);
-  if (!fs.existsSync(localFile)) return RAW_BASE + relPath; // fallback
-  const buffer = fs.readFileSync(localFile);
-  const contentType = relPath.endsWith('.gif') ? 'image/gif' : 'image/jpeg';
-  const { error } = await supabase.storage
-    .from(SUPABASE_BUCKET)
-    .upload(relPath, buffer, { contentType, upsert: true });
-  if (error && !String(error.message).includes('exists')) {
-    console.warn(`  ! upload falhou ${relPath}: ${error.message}`);
-    return RAW_BASE + relPath;
-  }
-  const { data } = supabase.storage.from(SUPABASE_BUCKET).getPublicUrl(relPath);
-  return data.publicUrl;
-}
-
 // ---------- main ----------
 async function main() {
   console.log('== SEED: iniciando ==');
   const dataset = await loadDataset();
   console.log(`Dataset: ${dataset.length} exercícios`);
   loadCache();
-  initSupabase();
 
   // 1) MuscleGroups (body_parts distintos)
   const bodyParts = [...new Set(dataset.map((e) => e.body_part))];
@@ -186,8 +149,8 @@ async function main() {
   for (const e of dataset) {
     const en = e.instructions?.en ?? '';
     const pt = await translatePt(e.id, en);
-    const gifUrl = await resolveMedia(e.gif_url);
-    const thumbnailUrl = await resolveMedia(e.image);
+    const gifUrl = RAW_BASE + e.gif_url;
+    const thumbnailUrl = RAW_BASE + e.image;
 
     const saved = await prisma.exercise.upsert({
       where: { externalId: e.id },

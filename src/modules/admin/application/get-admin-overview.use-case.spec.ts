@@ -3,6 +3,7 @@ import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { CacheService } from '../../../shared/cache/cache.service';
 import { MetricsService } from '../../../shared/metrics/metrics.service';
 import { diaLocal } from '../../../shared/time/dia-local';
+import { ReadStorageUsageUseCase } from '../../stored-files/application/read-storage-usage.use-case';
 import { GetAdminOverviewUseCase } from './get-admin-overview.use-case';
 
 function makePrismaMock(opts?: {
@@ -75,6 +76,10 @@ function makePrismaMock(opts?: {
   };
 }
 
+const storageUsage = {
+  execute: jest.fn().mockResolvedValue({ disk: { usedPercent: 84 } }),
+} as unknown as ReadStorageUsageUseCase;
+
 function makeCacheMock() {
   const store = new Map<string, unknown>();
   return {
@@ -122,6 +127,7 @@ describe('GetAdminOverviewUseCase', () => {
       prisma as unknown as PrismaService,
       cache as unknown as CacheService,
       metrics,
+      storageUsage,
     );
 
     const overview = await useCase.execute(1440, 'platform');
@@ -197,6 +203,7 @@ describe('GetAdminOverviewUseCase', () => {
       prisma as unknown as PrismaService,
       cache as unknown as CacheService,
       new MetricsService(),
+      storageUsage,
     );
 
     const overview = await useCase.execute();
@@ -212,9 +219,21 @@ describe('GetAdminOverviewUseCase', () => {
       prisma as unknown as PrismaService,
       cache as unknown as CacheService,
       new MetricsService(),
+      storageUsage,
     );
 
     const overview = await useCase.execute(1440, 'platform');
     expect(overview.externalGrafanaUrl).toBeNull();
+  });
+
+  it('disco ilegível não derruba o painel', async () => {
+    storageUsage.execute = jest.fn().mockRejectedValue(new Error('EACCES'));
+    const useCase = new GetAdminOverviewUseCase(
+      makePrismaMock() as unknown as PrismaService,
+      makeCacheMock() as unknown as CacheService,
+      new MetricsService(),
+      storageUsage,
+    );
+    expect((await useCase.execute()).storage).toBeNull();
   });
 });

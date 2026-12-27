@@ -42,6 +42,11 @@ RUN node_modules/.bin/prisma generate && node_modules/.bin/prisma --version
 
 COPY --from=build /app/dist ./dist
 
+# Fotos e vídeos moram num volume montado aqui (docker-compose.prod.yml). Criar a pasta com
+# dono `node` na imagem é o que faz o volume novo nascer com permissão de escrita.
+ENV FILES_DIRECTORY=/data/arquivos
+RUN mkdir -p /data/arquivos && chown node:node /data/arquivos
+
 # Hardening: roda sem privilégios. Os arquivos ficam com dono root e o usuário
 # `node` só LÊ — a API não escreve em /app. Antes havia um `chown -R node:node /app`,
 # que recriava o node_modules inteiro numa camada nova e levava dezenas de minutos

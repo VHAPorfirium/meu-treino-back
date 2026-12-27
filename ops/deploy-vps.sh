@@ -52,6 +52,8 @@ git reset --hard origin/main # a VPS não deve ter alterações locais no códig
 CURRENT_COMMIT="$(git rev-parse HEAD)"
 echo "     $PREVIOUS_COMMIT → $CURRENT_COMMIT"
 
+# as fotos e os vídeos NÃO entram aqui: estão num volume que o deploy não toca, e copiar
+# para o mesmo disco só gastaria espaço. O backup completo é o ops/backup.sh.
 echo "===> 2/5 Backup do banco"
 if $COMPOSE_COMMAND ps --services --status running 2>/dev/null | grep -qx db; then
   mkdir -p "$BACKUP_DIRECTORY"
@@ -84,4 +86,6 @@ echo "===> 5/5 Limpando imagens antigas"
 docker image prune -f > /dev/null
 
 $COMPOSE_COMMAND ps
+echo "===> Disco da VPS"
+df -h /
 echo "===> Deploy concluído: $CURRENT_COMMIT"

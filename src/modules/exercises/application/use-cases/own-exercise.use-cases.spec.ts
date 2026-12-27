@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Exercise } from '@prisma/client';
 import { CacheService } from '../../../../shared/cache/cache.service';
-import { SupabaseStorageService } from '../../../../shared/storage/supabase-storage.service';
+import { FileStorage } from '../../../../shared/storage/file-storage';
+import { UploadReceiverService } from '../../../../shared/storage/upload-receiver.service';
 import { ExerciseRepository } from '../../domain/exercise.repository';
 import { OwnExerciseRepository } from '../../domain/own-exercise.repository';
 import { ExerciseMediaService } from '../exercise-media.service';
@@ -11,16 +12,17 @@ import {
   UpdateOwnExerciseUseCase,
 } from './own-exercise.use-cases';
 
-const PUBLIC_URL = 'https://projeto.supabase.co/storage/v1/object/public/exercises/';
+const MEDIA_URL = '/api/exercises/media/';
 const FILE_ID = '3f2b8c1e-0a1b-4c2d-8e3f-1234567890ab';
+const MISSING_FILE_ID = '00000000-0a1b-4c2d-8e3f-1234567890ab';
 const OTHER_FILE_ID = '9a2b8c1e-0a1b-4c2d-8e3f-1234567890ab';
 
 const exerciseWithPhoto = {
   id: 'exercicio-1',
   name: 'Remada do Rafa',
   createdById: 'rafael',
-  gifUrl: `${PUBLIC_URL}proprios/rafael/${FILE_ID}.jpg`,
-  thumbnailUrl: `${PUBLIC_URL}proprios/rafael/${FILE_ID}.jpg`,
+  gifUrl: `${MEDIA_URL}rafael/${FILE_ID}.jpg`,
+  thumbnailUrl: `${MEDIA_URL}rafael/${FILE_ID}.jpg`,
   videoUrl: null,
 } as Exercise;
 
@@ -43,19 +45,22 @@ function setup() {
     ),
   } as unknown as ExerciseRepository;
   const storage = {
-    publicUrl: (_bucket: string, path: string) => PUBLIC_URL + path,
-    pathFromPublicUrl: (_bucket: string, url: string) => url.split(PUBLIC_URL)[1] ?? null,
-    signedUploadUrl: jest.fn().mockResolvedValue({ signedUrl: 'https://envio' }),
-    remove: jest.fn(),
+    open: jest.fn(async (path: string) => (path.includes(MISSING_FILE_ID) ? null : { path })),
+    delete: jest.fn(),
   };
+  const uploads = { store: jest.fn().mockResolvedValue({ path: 'guardado', kind: 'photo' }) };
   const cache = {
     invalidarGlobal: jest.fn(),
     invalidarUsuario: jest.fn(),
   } as unknown as jest.Mocked<CacheService>;
-  const media = new ExerciseMediaService(storage as unknown as SupabaseStorageService);
+  const media = new ExerciseMediaService(
+    storage as unknown as FileStorage,
+    uploads as unknown as UploadReceiverService,
+  );
   return {
     ownExercises,
     storage,
+    uploads,
     cache,
     media,
     update: new UpdateOwnExerciseUseCase(exercises, ownExercises, media, cache),
@@ -72,7 +77,7 @@ describe('editar exercício próprio', () => {
     const [, changes] = ownExercises.update.mock.calls[0];
     expect(changes).toMatchObject({ namePt: 'Remada baixa', bodyPart: 'back', instructions: null });
     expect(changes).not.toHaveProperty('gifUrl');
-    expect(storage.remove).toHaveBeenCalledWith('exercises', []);
+    expect(storage.delete).toHaveBeenCalledWith([]);
     expect(cache.invalidarGlobal).toHaveBeenCalledWith('ex:one:v1:exercicio-1');
     expect(cache.invalidarUsuario).toHaveBeenCalledWith('rafael');
   });
@@ -83,17 +88,17 @@ describe('editar exercício próprio', () => {
       'exercicio-1',
       {
         ...editedFields,
-        photoPath: `proprios/rafael/${OTHER_FILE_ID}.jpg`,
-        videoPath: `proprios/rafael/${OTHER_FILE_ID}.mp4`,
+        photoPath: `exercicios/rafael/${OTHER_FILE_ID}.jpg`,
+        videoPath: `exercicios/rafael/${OTHER_FILE_ID}.mp4`,
       },
       'rafael',
     );
     expect(ownExercises.update.mock.calls[0][1]).toMatchObject({
       gifUrl: null,
-      thumbnailUrl: `${PUBLIC_URL}proprios/rafael/${OTHER_FILE_ID}.jpg`,
-      videoUrl: `${PUBLIC_URL}proprios/rafael/${OTHER_FILE_ID}.mp4`,
+      thumbnailUrl: `${MEDIA_URL}rafael/${OTHER_FILE_ID}.jpg`,
+      videoUrl: `${MEDIA_URL}rafael/${OTHER_FILE_ID}.mp4`,
     });
-    expect(storage.remove).toHaveBeenCalledWith('exercises', [`proprios/rafael/${FILE_ID}.jpg`]);
+    expect(storage.delete).toHaveBeenCalledWith([`exercicios/rafael/${FILE_ID}.jpg`]);
   });
 
   it('tirar a foto limpa as duas colunas', async () => {
@@ -106,9 +111,10 @@ describe('editar exercício próprio', () => {
   });
 
   it.each([
-    ['arquivo de outro personal', `proprios/nina/${FILE_ID}.jpg`],
-    ['caminho que sobe de pasta', 'proprios/rafael/../nina/foto.jpg'],
-    ['vídeo no lugar da foto', `proprios/rafael/${FILE_ID}.mp4`],
+    ['arquivo de outro personal', `exercicios/nina/${FILE_ID}.jpg`],
+    ['caminho que sobe de pasta', 'exercicios/rafael/../nina/foto.jpg'],
+    ['arquivo que não existe mais', `exercicios/rafael/${MISSING_FILE_ID}.jpg`],
+    ['vídeo no lugar da foto', `exercicios/rafael/${FILE_ID}.mp4`],
   ])('recusa %s', async (_case, photoPath) => {
     const { update } = setup();
     await expect(
@@ -132,7 +138,7 @@ describe('excluir exercício próprio', () => {
     await remove.execute('exercicio-1', 'rafael');
     expect(ownExercises.delete).toHaveBeenCalledWith('exercicio-1');
     expect(ownExercises.archive).not.toHaveBeenCalled();
-    expect(storage.remove).toHaveBeenCalledWith('exercises', [`proprios/rafael/${FILE_ID}.jpg`]);
+    expect(storage.delete).toHaveBeenCalledWith([`exercicios/rafael/${FILE_ID}.jpg`]);
   });
 
   it('em algum treino, não exclui e diz em quais', async () => {
@@ -154,15 +160,31 @@ describe('excluir exercício próprio', () => {
     await remove.execute('exercicio-1', 'rafael');
     expect(ownExercises.archive).toHaveBeenCalledWith('exercicio-1');
     expect(ownExercises.delete).not.toHaveBeenCalled();
-    expect(storage.remove).not.toHaveBeenCalled();
+    expect(storage.delete).not.toHaveBeenCalled();
   });
 });
 
-describe('envio de foto e vídeo', () => {
-  it('cada personal só recebe endereço na própria pasta', async () => {
+describe('arquivo de foto e vídeo', () => {
+  it('cada personal só guarda na própria pasta', async () => {
+    const { media, uploads } = setup();
+    const file = { path: '/tmp/recebido', size: 10 };
+    expect(await media.receive('rafael', file)).toEqual({ path: 'guardado' });
+    expect(uploads.store).toHaveBeenCalledWith(file, 'exercicios/rafael', ['photo', 'video']);
+  });
+
+  it('abre o arquivo pelo endereço gravado no exercício', async () => {
     const { media } = setup();
-    const upload = await media.requestUpload('rafael', 'mp4');
-    expect(upload.path).toMatch(/^proprios\/rafael\/[0-9a-f-]{36}\.mp4$/);
-    expect(upload.uploadUrl).toBe('https://envio');
+    expect(await media.open('rafael', `${FILE_ID}.jpg`)).toEqual({
+      path: `exercicios/rafael/${FILE_ID}.jpg`,
+    });
+  });
+
+  it.each([
+    ['rafael', `${MISSING_FILE_ID}.jpg`],
+    ['rafael', '../../fotos-de-progresso/ana/foto.jpg'],
+    ['..', `${FILE_ID}.jpg`],
+  ])('não acha %s/%s', async (trainerId, fileName) => {
+    const { media } = setup();
+    await expect(media.open(trainerId, fileName)).rejects.toThrow(NotFoundException);
   });
 });

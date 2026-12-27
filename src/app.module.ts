@@ -26,6 +26,7 @@ import { HealthModule } from './modules/health/health.module';
 import { NotesModule } from './modules/notes/notes.module';
 import { ProgressPhotosModule } from './modules/progress-photos/progress-photos.module';
 import { PushModule } from './modules/push/push.module';
+import { StoredFilesModule } from './modules/stored-files/stored-files.module';
 import { ProgramsModule } from './modules/programs/programs.module';
 import { LinksModule } from './modules/links/links.module';
 import { AdminModule } from './modules/admin/admin.module';
@@ -53,6 +54,7 @@ import { AdminModule } from './modules/admin/admin.module';
     PushModule,
     NotesModule,
     ProgressPhotosModule,
+    StoredFilesModule,
     ProgramsModule,
   ],
   providers: [
